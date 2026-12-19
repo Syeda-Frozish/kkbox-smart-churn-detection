@@ -1,0 +1,18 @@
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Credentials & Secrets
+.env
+kaggle.json
+access_token
+*.pem
+*.key
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

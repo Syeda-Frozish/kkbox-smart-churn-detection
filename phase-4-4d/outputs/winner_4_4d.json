@@ -1,0 +1,17 @@
+{
+  "winner_model": "XGB_cal",
+  "selection_criterion": "5-fold CV PR-AUC (raw tuned); calibrated selected for probability honesty",
+  "cv_pr_auc_raw": 0.6769439773701897,
+  "oof_pr_auc_cal": 0.6679591704522313,
+  "cv_sd": 0.0280138925788426,
+  "test_pr_auc": 0.6307716029535679,
+  "test_pr_auc_ci": [
+    0.5872494107065652,
+    0.6729586302151314
+  ],
+  "test_roc_auc": 0.8889995515913219,
+  "test_f1": 0.5813060179257362,
+  "recall_top10": 0.6128266033254157,
+  "brier": 0.0475198868227457,
+  "threshold": 0.3017852208990795
+}

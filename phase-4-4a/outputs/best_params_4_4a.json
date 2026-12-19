@@ -1,0 +1,9 @@
+{
+  "params": {
+    "max_depth": 12,
+    "max_features": 0.3,
+    "min_samples_leaf": 20
+  },
+  "thr_raw": 0.7157977165577478,
+  "thr_cal": 0.32454900831541633
+}

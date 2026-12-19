@@ -1,0 +1,10 @@
+{
+  "params": {
+    "learning_rate": 0.03,
+    "max_depth": 3,
+    "min_child_weight": 10,
+    "scale_pos_weight": 1.0
+  },
+  "thr_raw": 0.31505142710934914,
+  "thr_cal": 0.3017852208990795
+}

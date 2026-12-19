@@ -1,0 +1,19 @@
+model,run,mechanisms,cv_pr_auc,cv_sd,change_vs_all
+LR,All,"Renewal friction, Disengagement, Payment history (lapses and tenure), Price",0.5990444869651878,0.029946224764948914,0.0
+LR,Only Renewal friction,Renewal friction,0.4675220706744626,0.0208161694114682,-0.13152241629072514
+LR,Only Disengagement,Disengagement,0.17839616093779817,0.008402499200551661,-0.42064832602738955
+LR,Only Payment history (lapses and tenure),Payment history (lapses and tenure),0.48796851972829913,0.02639957584151764,-0.11107596723688862
+LR,Only Price,Price,0.40060529631511227,0.026044783346871634,-0.19843919065007548
+LR,All minus Renewal friction,"Disengagement, Payment history (lapses and tenure), Price",0.4903402275950759,0.027069042760530182,-0.10870425937011186
+LR,All minus Disengagement,"Renewal friction, Payment history (lapses and tenure), Price",0.5858845791301588,0.02643963115517369,-0.013159907835028961
+LR,All minus Payment history (lapses and tenure),"Renewal friction, Disengagement, Price",0.5414294973289095,0.03006030068821614,-0.0576149896362782
+LR,All minus Price,"Renewal friction, Disengagement, Payment history (lapses and tenure)",0.5993369670117057,0.029723926760744326,0.00029248004651794
+DT,All,"Renewal friction, Disengagement, Payment history (lapses and tenure), Price",0.6380665011431237,0.03237387952486045,0.0
+DT,Only Renewal friction,Renewal friction,0.4776179663306139,0.03104816046152589,-0.1604485348125098
+DT,Only Disengagement,Disengagement,0.17215954825282118,0.01533027666412254,-0.4659069528903025
+DT,Only Payment history (lapses and tenure),Payment history (lapses and tenure),0.6122094840479736,0.02179016546455992,-0.025857017095150092
+DT,Only Price,Price,0.43607138201701173,0.03135735273485715,-0.20199511912611195
+DT,All minus Renewal friction,"Disengagement, Payment history (lapses and tenure), Price",0.6181393668609244,0.02425957660549185,-0.019927134282199277
+DT,All minus Disengagement,"Renewal friction, Payment history (lapses and tenure), Price",0.6355348395449434,0.03026844367328463,-0.0025316615981803015
+DT,All minus Payment history (lapses and tenure),"Renewal friction, Disengagement, Price",0.5458009221587977,0.03466227748969195,-0.09226557898432597
+DT,All minus Price,"Renewal friction, Disengagement, Payment history (lapses and tenure)",0.6352452776476185,0.03224070693279068,-0.0028212234955051763

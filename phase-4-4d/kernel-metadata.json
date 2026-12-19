@@ -1,0 +1,22 @@
+{
+  "id": "frozishbatool/phase-4-4d-compare-select",
+  "title": "phase 4.4d compare select",
+  "code_file": "phase-4-4d-compare-select.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "keywords": [],
+  "dataset_sources": [],
+  "kernel_sources": [
+    "hafsabiibii/phase-4-2",
+    "hafsabiibii/phase-4-3",
+    "frozishbatool/phase-4-4a-random-forest",
+    "frozishbatool/phase-4-4b-xgboost",
+    "frozishbatool/phase-4-4c-knn"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}

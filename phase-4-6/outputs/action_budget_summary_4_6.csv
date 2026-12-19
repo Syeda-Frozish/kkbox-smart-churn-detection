@@ -1,0 +1,6 @@
+retention_action,targeted_users,actual_churners_caught,precision,avg_risk,expected_rev_at_risk
+1-Click Renewal Link + Auto-Renew Bonus,260,86,0.33076923076923076,0.3515557,14894.398242175579
+Early Payment Reminder + Grace-Period Offer,174,140,0.8045977011494253,0.8629126,115061.98468971252
+Payment Method Check + Frictionless Renewal Prompt,45,29,0.6444444444444445,0.60915744,3319.748342871666
+Low-Cost Win-Back Offer + Re-Engagement Push,11,3,0.2727272727272727,0.28531057,443.75200831890106
+Personalized Playlist Rescue + New-Release Nudge,1,0,0.0,0.26474515,47.65412628650665

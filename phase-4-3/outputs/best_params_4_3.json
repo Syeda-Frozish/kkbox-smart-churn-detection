@@ -1,0 +1,15 @@
+{
+ "LR": {
+  "params": {
+   "C": 1
+  },
+  "threshold": 0.7800967132638784
+ },
+ "DT": {
+  "params": {
+   "max_depth": 8,
+   "min_samples_leaf": 50
+  },
+  "threshold": 0.815
+ }
+}

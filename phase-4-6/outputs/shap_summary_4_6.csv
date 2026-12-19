@@ -1,0 +1,6 @@
+mechanism,mean_abs_log_odds,mean_log_odds_churners,mean_log_odds_stayers
+Renewal friction,0.7637624,0.7420529,-0.4704268
+Payment history,0.69199276,1.0729861,-0.55132794
+Disengagement,0.35663277,0.0990954,0.047248878
+Price,0.19256306,0.10035794,-0.116713434
+Context,0.06499429,0.013296709,-0.012842316

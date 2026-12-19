@@ -1,0 +1,19 @@
+{
+  "id": "frozishbatool/phase-4-4c-knn",
+  "title": "phase 4.4c knn",
+  "code_file": "phase-4-4c-knn.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "keywords": [],
+  "dataset_sources": [],
+  "kernel_sources": [
+    "hafsabiibii/phase-4-1",
+    "hafsabiibii/phase-4-2"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}

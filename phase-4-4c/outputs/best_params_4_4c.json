@@ -1,0 +1,8 @@
+{
+  "params": {
+    "n_neighbors": 51,
+    "weights": "distance"
+  },
+  "thr_raw": 0.2320561154275645,
+  "thr_cal": 0.2879972345826378
+}
