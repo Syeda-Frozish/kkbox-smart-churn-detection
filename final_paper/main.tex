@@ -1,0 +1,247 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Early Warning for Whom? Leak-Free Churn Prediction, Subgroup Error Analysis, and Budget-Aware Retention on KKBox}
+
+\author{
+\IEEEauthorblockN{Syeda Frozish}
+\IEEEauthorblockA{SEECS, NUST\\CMS 501165}
+\and
+\IEEEauthorblockN{Hafsa Bibi}
+\IEEEauthorblockA{SEECS, NUST\\CMS 520162}
+\and
+\IEEEauthorblockN{Arooj Ghaffar}
+\IEEEauthorblockA{SEECS, NUST\\CMS 511584}
+}
+
+\maketitle
+
+\begin{abstract}
+Subscription churn models are commonly evaluated using aggregate ranking metrics at a single end-of-cycle point, leaving unclear how early churners can be flagged and which users are missed under realistic outreach budgets. We present a leak-free, end-to-end churn prediction and retention framework on 24,684 KKBox music-streaming subscribers expiring in March 2017 (8.57\% test churn). Sliding snapshots are constructed 30, 14, 7, and 0 days before each user's expiry using strictly pre-snapshot logs and payments, with all preprocessing and K-Means segmentation ($K=3$ plus Inactive) fitted inside each 5-fold cross-validation (CV) training fold. Across five model families—Logistic Regression (LR), Decision Tree (DT), Random Forest (RF), K-Nearest Neighbors (KNN), and XGBoost—selected by 5-fold CV Precision-Recall AUC (PR-AUC), XGBoost achieves the highest CV PR-AUC ($0.6769 \pm 0.0280$) and test PR-AUC ($0.6320$ raw, 95\% CI $[0.5889, 0.6732]$; $0.6308$ calibrated), outperforming every baseline in 1,000 paired bootstrap resamples ($p < 0.01$). Retraining per lead on a common eligible cohort ($n=23,912$) identifies 14 days before expiry as the operational sweet spot (test PR-AUC $0.6207$, Top-10\% recall $62.1\%$ vs.\ $0.5149$ and $56.6\%$ at 30 days). Subgroup error analysis under a fixed Top-10\% budget reveals sharp coverage disparities: the model catches $80.7\%$ of manual-renewal churners and $83.3\%$ of new-user churners ($<98$ days), but only $38.3\%$ of auto-renew churners and $50.0\%$ of silent churners (zero recent 14-day listening, $23.8\%$ of all churners). Finally, mechanism ablation and additive TreeSHAP explanations (in log-odds) route flagged users to targeted retention hypotheses, paired with a save-rate sensitivity analysis ($10\%\text{--}30\%$) acknowledging that catching churners does not guarantee saving them.
+\end{abstract}
+
+\begin{IEEEkeywords}
+churn prediction, precision-recall AUC, data leakage, early warning, subgroup error analysis, SHAP, retention budget
+\end{IEEEkeywords}
+
+\section{Introduction}
+Subscription music platforms lose recurring revenue whenever a subscriber fails to renew. While standard machine learning pipelines frame churn as a binary classification problem at the end of a billing cycle, operational retention teams face four coupled questions: \textbf{(O1)} how many days before expiry can at-risk users be reliably flagged; \textbf{(O2)} what behavioral user groups exist; \textbf{(O3)} why an individual user is flagged; and \textbf{(O4)} what action should be taken under a finite outreach budget.
+
+Most published benchmarks on the WSDM KKBox dataset optimize overall ranking scores without specifying a strict pre-expiry prediction lead or auditing which churners are missed when only a fixed fraction of users can be contacted~\cite{cheng2025,han2026}. An initial prototype (v1) of our pipeline suffered from March-only listening windows and pre-split K-Means clustering, motivating a complete redesign (v2) with strict temporal isolation.
+
+To our knowledge, while prior work has shown that billing and contract features dominate behavior on KKBox~\cite{han2026}, no prior study measures which churner subgroups are systematically missed under a fixed Top-10\% contact budget alongside a per-lead retrained early-warning curve. Our contributions are:
+\begin{enumerate}
+    \item \textbf{Subgroup & Budget Error Analysis:} Under a fixed Top-10\% outreach budget ($491$ of $4,913$ test users), we show that overall catch rate ($61.3\%$) masks a major gap between overt/manual churners ($80.7\%$ caught) and quiet/auto-renew ($38.3\%$) or silent ($50.0\%$) churners.
+    \item \textbf{Leak-Free Lead-Time Evaluation:} Using a common eligible cohort ($n=23,912$) retrained separately at 30, 14, 7, and 0 days before expiry, we establish 14 days as the practical intervention point.
+    \item \textbf{Mechanism-to-Action Translation:} We combine four-mechanism ablation with additive log-odds TreeSHAP explanations to assign targeted retention hypotheses and report save-rate sensitivity ($10\%\text{--}30\%$) rather than conflating caught churners with saved revenue.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{KKBox and Subscription Churn}
+Gregory~\cite{gregory2018} won the WSDM Cup 2018 KKBox challenge using XGBoost with multi-window recency features, establishing that payment and listening recency carry strong predictive signal. Cheng and He~\cite{cheng2025} applied a graph attention network to 970,960 KKBox users (reporting 0.8235 average precision) but did not specify a pre-expiry prediction point, subgroup breakdown, or contact budget. Most closely related to our work, Han et al.~\cite{han2026} (September 2026 preprint) studied observation-window sufficiency on KKBox, separating manual renewers ($25.9\%$ churn) from auto-renewers ($1.55\%$ churn) and showing that contract features account for most predictive power while behavioral signals help mainly for manual renewers. Our study complements Han et al.\ by counting backward from each user's expiry date, auditing missed churners under a fixed Top-10\% budget, and evaluating silent churners.
+
+\subsection{Behavioral Segmentation and Overt vs.\ Quiet Churn}
+Ascarza et al.~\cite{ascarza2018} distinguished overt from silent churn in subscription settings. Einav et al.~\cite{einav2025} showed that passive auto-renewal creates inertia where subscribers continue paying despite low engagement until a payment friction event triggers cancellation. Belchior et al.~\cite{belchior2024} modeled recurring and non-recurring newspaper subscribers separately and demonstrated through live field trials that high predictive accuracy does not guarantee retention uplift. Verhelst et al.~\cite{verhelst2023} further showed theoretically that risk-based targeting remains preferable to uplift modeling when treatment effects are noisy or unmeasured.
+
+\section{Data and Leak-Free Methodology}
+\subsection{Cohort, Windows, and Leakage Prevention}
+From the WSDM KKBox dataset, we streamed 6 months of daily listening logs (\texttt{user\_logs} Oct 2016--Feb 2017 and \texttt{user\_logs\_v2} Mar 2017), clipping \texttt{total\_secs} to $[0, 86400]$ per user-day ($1,932,551$ retained rows across $24,684$ March-2017 expiring users). Payment history was built exclusively from \texttt{transactions.csv} (ending 28 Feb 2017); \texttt{transactions\_v2.csv} was excluded because March renewals directly reveal the churn label. Ages outside $[10, 80]$ were treated as missing.
+
+For each lead $L \in \{30, 14, 7, 0\}$ days before a user's expiry date $T_i$, a snapshot was taken at $S_i = T_i - L$ using strictly events before $S_i$. Recent features cover $[S_i - 14, S_i)$ and baseline features cover the preceding 12 weeks ($84$ days). To replace the unbounded v1 decline ratio, we used the bounded score $D = (B - R)/(B + R) \in [-1, 1]$, where $B$ and $R$ are baseline and recent daily averages. Users required a first payment before $S_i$ and $\ge 7$ days of history (\texttt{short\_history} flag if $<98$ days). At the 14-day main lead, we preserved the exact v1 80/20 user split: $19,764$ training users ($8.79\%$ churn) and $4,913$ test users ($8.57\%$ churn, $421$ churners), with zero user overlap.
+
+\subsection{Per-Fold Pipeline and Feature Mechanisms}
+To eliminate CV leakage present in our earlier v2 draft (Phase 4.2), all data-dependent transformations were placed inside a unified \texttt{scikit-learn} pipeline fitted independently inside each 5-fold stratified CV training fold: median imputation with missingness indicators, $\log(1+x)$ for 15 skewed columns, one-hot encoding (grouping categories $<1\%$ into \texttt{infrequent}), and K-Means ($K=3$) on 9 scaled listening features for active listeners plus a separate \emph{Inactive} group for non-listeners. Clusters were mapped deterministically by centroid rules (\emph{Declining}, \emph{Power listeners}, \emph{Casual listeners}), verified consistent across all 5 folds. The 39 raw features ($75$ transformed columns) are organized into four mechanisms plus context:
+\begin{itemize}
+    \item \textbf{Renewal friction (5 raw):} \texttt{last\_auto\_renew}, \texttt{last\_cancel}, \texttt{n\_cancels}, \texttt{n\_pay\_methods}, \texttt{last\_pay\_method}.
+    \item \textbf{Disengagement (19 raw + 4 K-Means):} recent/baseline listening, decline scores, \texttt{days\_since\_listen}, \texttt{no\_listen\_in\_window}, \texttt{has\_any\_listening}, \texttt{listened\_before\_first\_pay}.
+    \item \textbf{Payment history (5 raw):} \texttt{n\_lapses}, \texttt{n\_payments}, \texttt{history\_days}, \texttt{short\_history}, \texttt{days\_since\_payment}.
+    \item \textbf{Price (5 raw):} \texttt{last\_list\_price}, \texttt{last\_paid}, \texttt{last\_discount}, \texttt{total\_paid}, \texttt{last\_plan\_days}.
+    \item \textbf{Context (5 raw, always kept):} \texttt{age}, \texttt{reg\_days}, \texttt{city}, \texttt{registered\_via}, \texttt{gender}.
+\end{itemize}
+
+\subsection{Models, Tuning, and Evaluation Protocol}
+Five models were tuned by 5-fold stratified CV PR-AUC on training users only:
+\begin{itemize}
+    \item \textbf{LR:} $C \in \{0.01, 0.1, 1\}$, \texttt{balanced} weights, scaled.
+    \item \textbf{DT:} \texttt{max\_depth} $\in \{4,6,8,10\}$, \texttt{min\_samples\_leaf} $\in \{50,100,200\}$, \texttt{balanced}.
+    \item \textbf{RF:} 300 trees, \texttt{max\_depth} $\in \{8,12,16\}$, \texttt{min\_samples\_leaf} $\in \{20,50,100\}$, \texttt{max\_features} $\in \{\text{sqrt}, 0.3\}$, \texttt{balanced\_subsample}.
+    \item \textbf{XGBoost:} 300 trees, \texttt{max\_depth} $\in \{3,5,7\}$, \texttt{learning\_rate} $\in \{0.03, 0.08\}$, \texttt{min\_child\_weight} $\in \{10,30\}$, \texttt{scale\_pos\_weight} $\in \{1.0, 10.38\}$, \texttt{subsample}=0.8, \texttt{colsample\_bytree}=0.7, $\lambda=5.0$.
+    \item \textbf{KNN:} $n\_\text{neighbors} \in \{15,31,51,81\}$, \texttt{weights} $\in \{\text{uniform}, \text{distance}\}$, scaled per fold.
+\end{itemize}
+For RF, XGBoost, and KNN, we also evaluated 5-fold CV isotonic calibration. Decision thresholds were chosen on each variant's out-of-fold (OOF) training predictions (maximizing F1). The test set was scored once to obtain honest generalization estimates with 1,000-resample bootstrap 95\% confidence intervals (CIs) and paired bootstrap comparisons.
+
+\section{Experimental Results}
+\subsection{5-Model Comparison and Winner Selection}
+Table~\ref{tab:models} and Fig.~\ref{fig:compare} summarize all five models at the 14-day main lead. Note that CV scores are slightly optimistic because hyperparameters were tuned on them; test PR-AUC provides the honest generalization estimate. Ranked by 5-fold CV PR-AUC of the tuned model, \textbf{XGBoost} won ($0.6769 \pm 0.0280$, with a train--CV gap of only $0.0404$, compared to $0.1195$ for RF). On the untouched test set, XGBoost achieved $0.6320$ raw PR-AUC ($[0.5889, 0.6732]$) and $0.6308$ calibrated PR-AUC ($[0.5872, 0.6730]$), with $0.8903$ ROC-AUC. In 1,000 paired bootstrap resamples on test PR-AUC, calibrated XGBoost outperformed calibrated RF ($+0.0272$, 95\% CI $[+0.0122, +0.0450]$, $100\%$ of resamples), DT ($+0.0252$, $99.6\%$), LR ($+0.0777$, $100\%$), and KNN ($+0.1041$, $100\%$).
+
+\begin{table}[!t]
+\centering
+\caption{14-Day Lead Model Comparison (19,764 Train / 4,913 Test, 8.57\% Test Churn)}
+\label{tab:models}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & CV PR (raw) & Test PR (95\% CI) & ROC & F1 & R@10\% & Brier \\
+\midrule
+XGB (raw) & \textbf{0.6769} & \textbf{0.6320} (0.589--0.673) & \textbf{0.890} & \textbf{0.589} & 61.3\% & \textbf{0.0474} \\
+XGB (cal) & 0.6769 & 0.6308 (0.587--0.673) & 0.889 & 0.581 & 61.3\% & 0.0475 \\
+RF (cal)  & 0.6527 & 0.6025 (0.553--0.651) & 0.889 & 0.584 & \textbf{62.2\%} & 0.0482 \\
+DT        & 0.6381 & 0.6053 (0.558--0.654) & 0.882 & 0.585 & 62.0\% & 0.1119 \\
+LR        & 0.5990 & 0.5531 (0.505--0.599) & 0.859 & 0.536 & 58.7\% & 0.1193 \\
+KNN (cal) & 0.5443 & 0.5270 (0.478--0.576) & 0.836 & 0.487 & 54.9\% & 0.0550 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/comparison_pr_auc_4_4d.png}
+\caption{5-fold CV PR-AUC vs.\ test PR-AUC (with 95\% bootstrap CIs) and overlaid test Precision--Recall curves across all five models.}
+\label{fig:compare}
+\end{figure}
+
+Fig.~\ref{fig:lift} shows the Top-$K\%$ retention budget lift curve and Brier calibration scores. Isotonic calibration dramatically improved probability honesty for RF (Brier $0.0854 \to 0.0482$) and KNN (Log Loss $0.2867 \to 0.2057$). For XGBoost, because \texttt{scale\_pos\_weight}=1.0 won during tuning, raw XGBoost already achieved slightly better OOF validation PR-AUC ($0.6746$ vs.\ $0.6680$) and OOF Brier ($0.0452$ vs.\ $0.0456$) than isotonic-calibrated XGBoost. As a documented plan amendment, we therefore carried \texttt{Raw XGBoost} into Phases 4.5 and 4.6, enabling direct TreeSHAP attribution without a calibration wrapper.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/comparison_lift_brier_4_4d.png}
+\caption{Retention budget lift (Top 5\%--30\% targeted) and test Brier scores (lower indicates better-calibrated probabilities).}
+\label{fig:lift}
+\end{figure}
+
+\subsection{Mechanism Ablation and Baseline Check}
+Fig.~\ref{fig:ablation} presents the 5-fold CV ablation on LR and DT. \textbf{Payment history} was the strongest standalone mechanism ($0.4880$ LR, $0.6122$ DT vs.\ $0.088$ random). Removing \textbf{Renewal friction} caused the largest drop for LR ($-0.1087$), while removing Payment history caused the largest drop for DT ($-0.0923$). \textbf{Disengagement} (listening + K-Means) scored weakly alone ($0.1784$ LR, $0.1722$ DT) and added $+0.0132$ (LR) and $+0.0025$ (DT) on top of billing features, confirming Han et al.~\cite{han2026}. A report-only LR check comparing an 8-week baseline ($0.5984$) against our 12-week baseline ($0.5990$) showed a negligible $-0.0006$ difference.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/ablation_4_3.png}
+\caption{Mechanism ablation on training users (5-fold CV PR-AUC) for LR and DT. Dotted line indicates random baseline ($0.088$).}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{O1: Early-Warning Lead Curve (30, 14, 7, 0 Days)}
+Because eligible user counts differ across leads ($23,912$ at 30d vs.\ $24,677$ at 14d/7d and $24,680$ at 0d), we retrained \texttt{Raw XGBoost} separately at each lead on the \textbf{common eligible cohort} ($23,912$ users; $4,759$ test / $396$ churners) for a fair apples-to-apples curve, using threshold-free PR-AUC and fixed-budget Recall@Top-10\% as primary metrics (Fig.~\ref{fig:lead} and Table~\ref{tab:lead}). Moving from 30 to 14 days yields a major jump of $+0.1058$ PR-AUC ($0.5149 \to 0.6207$) and $+5.5$ points in Top-10\% recall ($56.6\% \to 62.1\%$), whereas gains after 14 days ($7$d: $0.6376$; $0$d: $0.6394$) are modest. Thus, \textbf{14 days before expiry} is the optimal early-warning point.
+
+\begin{table}[!t]
+\centering
+\caption{O1 Lead-Time Curve on Common Cohort ($n=4,759$ Test, 396 Churners)}
+\label{tab:lead}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Lead & Test PR-AUC (95\% CI) & R@Top10\% & ROC-AUC & F1 & Brier \\
+\midrule
+30d & 0.5149 (0.463--0.572) & 56.6\% & 0.8612 & 0.499 & 0.0541 \\
+14d & \textbf{0.6207} (0.569--0.673) & \textbf{62.1\%} & 0.8880 & 0.584 & 0.0464 \\
+7d  & 0.6376 (0.587--0.687) & 63.1\% & 0.8913 & 0.584 & 0.0455 \\
+0d  & 0.6394 (0.590--0.688) & 63.6\% & 0.8956 & 0.590 & 0.0454 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/lead_curve_4_5.png}
+\caption{O1 Early-warning curve across 30, 14, 7, and 0 days before expiry (common eligible cohort vs.\ full eligible cohort).}
+\label{fig:lead}
+\end{figure}
+
+\subsection{Subgroup & Silent Churn Error Analysis (Who Is Missed?)}
+Evaluating the 14-day global model and global Top-10\% cut-off across subgroups (all having $\ge 39$ test churners, satisfying our $\ge 30$ reliability rule) exposes sharp disparities (Table~\ref{tab:subgroups}, Fig.~\ref{fig:subgroups}):
+\begin{itemize}
+    \item \textbf{Manual vs.\ Auto-Renew:} Manual users ($12.2\%$ of test users, $37.9\%$ churn, $54.2\%$ of all churners) achieve $0.6971$ PR-AUC and \textbf{80.7\%} catch rate in the global Top-10\%. Auto-renewers ($87.8\%$ of users, $4.5\%$ churn, $45.8\%$ of all churners) achieve $0.4921$ PR-AUC and only \textbf{38.3\%} catch rate under the global Top-10\% budget.
+    \item \textbf{New vs.\ Established:} New users ($<98$ days, $11.7\%$ churn) are flagged strongly ($0.6497$ PR-AUC, \textbf{83.3\%} caught in Top-10\%) versus $58.4\%$ for established users.
+    \item \textbf{Silent Churners:} Defining silent churners as churners with zero listening in the recent 14-day window (\texttt{rec\_active\_share == 0}), $100$ of $421$ test churners ($23.8\%$) are silent ($62/421 = 14.7\%$ had zero listening over 6 months). Although their PR-AUC is $0.6244$ (with $84.5\%$ precision at the global threshold), only \textbf{50.0\%} fall into the Top-10\% budget compared with $64.8\%$ of active churners.
+\end{itemize}
+
+\begin{table}[!t]
+\centering
+\caption{14-Day Subgroup Evaluation (Global Threshold & Top-10\% Cut-off)}
+\label{tab:subgroups}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Subgroup & $n$ (Churners) & Base Rate & Test PR-AUC (95\% CI) & Top-10\% Catch \\
+\midrule
+Manual renew & 601 (228) & 37.9\% & 0.6971 (0.639--0.752) & 80.7\% \\
+Auto-renew   & 4,312 (193) & 4.5\% & 0.4921 (0.426--0.555) & 38.3\% \\
+New ($<98$d) & 412 (48) & 11.7\% & 0.6497 (0.517--0.776) & 83.3\% \\
+Established  & 4,501 (373) & 8.3\% & 0.6323 (0.584--0.680) & 58.4\% \\
+Silent (0 rec.) & 1,262 (100) & 7.9\% & 0.6244 (0.526--0.710) & 50.0\% \\
+Active       & 3,651 (321) & 8.8\% & 0.6214 (0.563--0.679) & 64.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/subgroups_4_5.png}
+\caption{Base churn rate vs.\ global Top-10\% catch rate across user subgroups and K-Means segments.}
+\label{fig:subgroups}
+\end{figure}
+
+\subsection{O3 & O4: SHAP Explanations and Action Playbook}
+Running \texttt{shap.TreeExplainer} (\texttt{tree\_path\_dependent}, additive log-odds) on \texttt{Raw XGBoost} across all $4,913$ test users confirms \textbf{Renewal friction} ($0.7638$ mean $|$log-odds$|$) and \textbf{Payment history} ($0.6920$) as the dominant drivers, followed by Disengagement ($0.3566$), Price ($0.1926$), and non-actionable Context ($0.0650$).
+
+We assign each Top-10\% flagged user ($491$ users; $258/421 = 61.3\%$ caught, 95\% CI $[57.4\%, 66.0\%]$; $233$ false alarms, $47.5\%$) a retention action hypothesis based on their largest positive actionable SHAP mechanism and segment (Fig.~\ref{fig:shap}):
+\begin{itemize}
+    \item \textbf{1-Click Renewal + Auto-Renew Bonus} ($260$ users, $86$ churners, $33.1\%$ precision).
+    \item \textbf{Early Payment Reminder + Grace-Period Offer} ($174$ users, $140$ churners, \textbf{80.5\% precision}, NT\$115,062 expected revenue at risk).
+    \item \textbf{Payment Method Check + Frictionless Prompt} ($45$ users, $29$ churners, $64.4\%$ precision).
+    \item \textbf{Low-Cost Win-Back / Playlist Rescue} ($12$ users, $3$ churners).
+\end{itemize}
+Because catching a churner does not guarantee saving them~\cite{belchior2024}, Table~\ref{tab:sens} reports expected saves across assumed save rates ($10\%\text{--}30\%$): $25.8$ to $77.4$ saved churners (NT\$12,061 to NT\$36,183), pending A/B holdout testing.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/shap_4_6.png}
+\caption{Global mechanism SHAP impact (mean $|$log-odds$|$) and O4 action playbook allocation across the 491 Top-10\% flagged test users.}
+\label{fig:shap}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\caption{Save-Rate Sensitivity for Top-10\% Budget (258 Churners Caught)}
+\label{tab:sens}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Assumed Save Rate & Est.\ Saved & \% of All Churners & Est.\ Revenue Saved \\
+\midrule
+10\% & 25.8 & 6.1\%  & NT\$12,061 \\
+20\% & 51.6 & 12.3\% & NT\$24,122 \\
+30\% & 77.4 & 18.4\% & NT\$36,183 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations}
+\begin{enumerate}
+    \item \textbf{Single Dataset and Window:} Results reflect 24,684 KKBox users expiring in March 2017; sequence models on daily listening may extract stronger behavioral signals than summary features.
+    \item \textbf{CV Optimism and Multi-Lead Test Reporting:} CV PR-AUC is slightly optimistic due to tuning; test PR-AUC is the honest estimate, and 4-lead test evaluation is strictly for O1 reporting.
+    \item \textbf{Association, Not Causation:} Ablation and SHAP explain model reliance, not causal churn drivers; all O4 actions are untested hypotheses requiring randomized A/B holdouts.
+    \item \textbf{Silent Churn Feature Overlap:} The \texttt{rec\_active\_share == 0} definition overlaps with listening/segment inputs already provided to the model.
+    \item \textbf{Locked Grid Edges:} In Phase 4.3, LR ($C=1$) and DT (\texttt{min\_samples\_leaf}=50) sat at locked grid boundaries, though LR had plateaued ($+0.0001$ from $C=0.1$ to $1$) and RF explored smaller leaves ($20$).
+\end{enumerate}
+
+\section{Conclusion}
+We built and evaluated a leak-free churn prediction pipeline on KKBox across five model families, showing that regularized \texttt{Raw XGBoost} achieves the strongest 14-day test PR-AUC ($0.6320$) and well-calibrated probabilities ($0.0474$ Brier). Retraining across four leads establishes 14 days before expiry as the early-warning sweet spot, while subgroup error analysis reveals that a fixed Top-10\% budget catches $80.7\%$ of manual churners but misses half of silent churners and over $60\%$ of auto-renew churners. Connecting additive log-odds SHAP attributions to targeted retention hypotheses provides an interpretable, budget-aware foundation for live A/B testing.
+
+\begin{thebibliography}{9}
+\bibitem{han2026} X.~Han, Y.~Xiao, C.~Wu, and T.~Zhang, ``How early is early enough? Design-dependent observation-window sufficiency in subscription churn prediction,'' \emph{arXiv:2607.00473}, Sep.\ 2026.
+\bibitem{cheng2025} H.~Cheng and J.~He, ``Advanced customer churn prediction for a music streaming digital marketing service using attention graph-based deep learning approach,'' \emph{Scientific Reports}, vol.~15, art.~45028, 2025.
+\bibitem{belchior2024} L.~M.~Belchior, N.~Ant\'onio, and E.~Fernandes, ``Online newspaper subscriptions: using machine learning to reduce and understand customer churn,'' \emph{J.\ Media Bus.\ Stud.}, vol.~21, no.~4, pp.~364--387, 2024.
+\bibitem{gregory2018} B.~Gregory, ``Predicting customer churn: Extreme gradient boosting with temporal data,'' \emph{arXiv:1802.03396}, 2018.
+\bibitem{ascarza2018} E.~Ascarza, O.~Netzer, and B.~G.~S.~Hardie, ``Some customers would rather leave without saying goodbye,'' \emph{Marketing Science}, vol.~37, no.~1, pp.~54--77, 2018.
+\bibitem{einav2025} L.~Einav, B.~Klopack, and N.~Mahoney, ``Selling subscriptions,'' \emph{American Economic Review}, vol.~115, no.~5, pp.~1650--1671, 2025.
+\bibitem{verhelst2023} T.~Verhelst, R.~Petit, W.~Verbeke, and G.~Bontempi, ``Uplift vs.\ predictive modeling: a theoretical analysis,'' \emph{arXiv:2309.12036}, 2023.
+\end{thebibliography}
+
+\end{document}

@@ -221,13 +221,29 @@ primary_val = pos_mech.max(axis=1)
 # If all 4 actionable mechanisms are <= 0 for a very low-risk user, mark "Low-risk baseline"
 primary_mech = np.where(primary_val > 0, primary_mech, "No strong churn signal")
 
-print("=== GLOBAL MEAN |SHAP| BY MECHANISM (LOG-ODDS, TEST USERS) ===")
+from IPython.display import display, HTML
+
 global_mech = pd.DataFrame({
     "mean_abs_log_odds": mech_shap.abs().mean(),
     "mean_log_odds_churners": mech_shap[test_df["is_churn"] == 1].mean(),
     "mean_log_odds_stayers": mech_shap[test_df["is_churn"] == 0].mean(),
 }).sort_values("mean_abs_log_odds", ascending=False)
-print(global_mech.round(4).to_string())
+
+display(HTML("<h4>Global Mean |SHAP| by Mechanism (Log-Odds, 4,913 Test Users)</h4>"))
+gm_show = global_mech.reset_index().rename(columns={
+    "index": "Mechanism",
+    "mean_abs_log_odds": "Mean |SHAP| (log-odds)",
+    "mean_log_odds_churners": "Mean SHAP (Churners)",
+    "mean_log_odds_stayers": "Mean SHAP (Stayers)",
+}).round(4)
+display(gm_show.style.hide(axis="index").format({
+    "Mean |SHAP| (log-odds)": "{:.4f}",
+    "Mean SHAP (Churners)": "{:+.4f}",
+    "Mean SHAP (Stayers)": "{:+.4f}",
+}).set_table_styles([
+    {"selector": "th", "props": [("background-color", "#2a78d6"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+    {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0")]},
+]))
 """
 )
 
@@ -304,11 +320,7 @@ for i in range(len(test_df)):
     reason_2.append(stmts[1])
     reason_3.append(stmts[2])
 
-print("Sample plain-English explanations for 3 Top-10% flagged users:")
-sample_idx = test_df.index[test_df["in_top10"] == 1][:3]
-for i in sample_idx:
-    print(f"  User {test_df.loc[i, 'msno'][:8]}... | Risk {test_df.loc[i, 'p_xgb']*100:.1f}% | Primary: {primary_mech[i]}")
-    print(f"    1) {reason_1[i]}  2) {reason_2[i]}  3) {reason_3[i]}")
+# (Sample explanations are shown in the clean formatted tables in Section 4)
 """
 )
 
@@ -376,8 +388,53 @@ out_df = pd.DataFrame({
     "retention_action": actions,
 })
 
+from IPython.display import display, HTML
+
 # Budget & Action Summary (Top-10% flagged users)
-flagged = out_df[out_df["in_top10"] == 1]
+flagged = out_df[out_df["in_top10"] == 1].sort_values("p_xgb", ascending=False).reset_index(drop=True)
+
+# Clean formatted HTML table of Top 25 highest-risk predicted churners for presentation / inspection
+display_cols = [
+    "msno", "p_xgb", "is_churn", "auto_group", "segment",
+    "primary_mechanism", "reason_1", "reason_2", "retention_action", "expected_rev_at_risk"
+]
+top25_view = flagged[display_cols].head(25).copy()
+top25_view.insert(0, "Rank", range(1, len(top25_view) + 1))
+top25_view["User ID"] = top25_view["msno"].str[:10] + "..."
+top25_view["Risk %"] = (top25_view["p_xgb"] * 100).round(1).astype(str) + "%"
+top25_view["Actual"] = np.where(top25_view["is_churn"] == 1, "Churned", "Stayed")
+show_view = top25_view[[
+    "Rank", "User ID", "Risk %", "Actual", "auto_group", "segment",
+    "primary_mechanism", "reason_1", "reason_2", "retention_action"
+]].rename(columns={
+    "auto_group": "Renewal",
+    "segment": "Group",
+    "primary_mechanism": "Top Driver",
+    "reason_1": "Reason 1",
+    "reason_2": "Reason 2",
+    "retention_action": "Recommended Action",
+})
+display(HTML("<h4>Top 25 Predicted Churners — Reasons &amp; Recommended Company Actions</h4>"))
+display(show_view.style.hide(axis="index").set_table_styles([
+    {"selector": "th", "props": [("background-color", "#2a78d6"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+    {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0"), ("white-space", "nowrap")]},
+]))
+
+# Also show 2 examples per action type in clean HTML tables
+display(HTML("<h4>Sample Users for Each Recommendation Type</h4>"))
+for act_name, grp in flagged.groupby("retention_action"):
+    display(HTML(f"<b>Action: {act_name}</b> ({len(grp)} users targeted)"))
+    ex = grp[["msno", "p_xgb", "auto_group", "segment", "reason_1", "reason_2"]].head(2).copy()
+    ex["User ID"] = ex["msno"].str[:10] + "..."
+    ex["Risk %"] = (ex["p_xgb"] * 100).round(1).astype(str) + "%"
+    ex_show = ex[["User ID", "Risk %", "auto_group", "segment", "reason_1", "reason_2"]].rename(columns={
+        "auto_group": "Renewal", "segment": "Group", "reason_1": "Reason 1", "reason_2": "Reason 2"
+    })
+    display(ex_show.style.hide(axis="index").set_table_styles([
+        {"selector": "th", "props": [("background-color", "#1b9e77"), ("color", "white"), ("padding", "5px 10px"), ("text-align", "left")]},
+        {"selector": "td", "props": [("padding", "4px 10px"), ("border-bottom", "1px solid #e0e0e0"), ("white-space", "nowrap")]},
+    ]))
+
 action_summary = (
     flagged.groupby("retention_action")
     .agg(
@@ -390,8 +447,23 @@ action_summary = (
     .sort_values("targeted_users", ascending=False)
     .reset_index()
 )
-print("=== TOP-10% RETENTION ACTION PLAYBOOK SUMMARY (491 FLAGGED TEST USERS) ===")
-print(action_summary.round(4).to_string(index=False))
+display(HTML("<h4>Top-10% Retention Action Playbook Summary (491 Flagged Test Users)</h4>"))
+act_show = action_summary.rename(columns={
+    "retention_action": "Recommended Action",
+    "targeted_users": "Targeted Users",
+    "actual_churners_caught": "Churners Caught",
+    "precision": "Precision",
+    "avg_risk": "Avg Risk",
+    "expected_rev_at_risk": "Expected Rev at Risk (NT$)",
+})
+display(act_show.style.hide(axis="index").format({
+    "Precision": "{:.1%}",
+    "Avg Risk": "{:.1%}",
+    "Expected Rev at Risk (NT$)": "NT${:,.0f}",
+}).set_table_styles([
+    {"selector": "th", "props": [("background-color", "#2a78d6"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+    {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0")]},
+]))
 
 # Save-rate sensitivity table (with 95% bootstrap CI on Top-10% Recall)
 y_te = out_df["is_churn"].values
@@ -411,7 +483,7 @@ for _ in range(1000):
     rec_boot.append(y_te[top_k_idx].sum() / y_te[idx].sum())
 rec_lo, rec_hi = np.percentile(rec_boot, [2.5, 97.5])
 
-print(f"\\nTop-10% Budget ({k10} users): Caught {caught_n}/{total_churn} churners = {caught_n/total_churn*100:.1f}% (95% CI {rec_lo*100:.1f}% to {rec_hi*100:.1f}%) | False alarms: {false_alarms} ({false_alarms/k10*100:.1f}%)")
+display(HTML(f"<p><b>Top-10% Budget ({k10} users):</b> Caught <b>{caught_n}/{total_churn}</b> churners = <b>{caught_n/total_churn*100:.1f}%</b> (95% CI {rec_lo*100:.1f}% to {rec_hi*100:.1f}%) &nbsp;|&nbsp; False alarms: <b>{false_alarms}</b> ({false_alarms/k10*100:.1f}%)</p>"))
 
 sens_rows = []
 for sr in [0.10, 0.20, 0.30]:
@@ -423,8 +495,22 @@ for sr in [0.10, 0.20, 0.30]:
         "estimated_rev_saved_ntd": round(float(flagged.loc[flagged["is_churn"] == 1, "last_list_price"].sum() * sr), 0),
     })
 sens_df = pd.DataFrame(sens_rows)
-print("\\n=== SAVE-RATE SENSITIVITY TABLE (CAUGHT != SAVED; REQUIRES A/B TEST) ===")
-print(sens_df.to_string(index=False))
+display(HTML("<h4>Save-Rate Sensitivity Table (Caught ≠ Saved; Requires A/B Holdout Test)</h4>"))
+sens_show = sens_df.rename(columns={
+    "assumed_save_rate": "Assumed Save Rate",
+    "churners_caught_in_top10": "Churners Caught",
+    "estimated_churners_saved": "Est. Churners Saved",
+    "pct_of_all_churners_saved": "% of All Churners Saved",
+    "estimated_rev_saved_ntd": "Est. Revenue Saved (NT$)",
+})
+display(sens_show.style.hide(axis="index").format({
+    "Est. Churners Saved": "{:.1f}",
+    "% of All Churners Saved": "{:.1f}%",
+    "Est. Revenue Saved (NT$)": "NT${:,.0f}",
+}).set_table_styles([
+    {"selector": "th", "props": [("background-color", "#1b9e77"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+    {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0")]},
+]))
 """
 )
 
@@ -459,6 +545,7 @@ md("## 6. Export Bundle & Data Dictionary (For Streamlit Demo)")
 code(
     """
 out_df.to_parquet(f"{WORK_DIR}/user_actions_4_6.parquet", index=False)
+flagged.to_csv(f"{WORK_DIR}/top10_flagged_users_4_6.csv", index=False)
 action_summary.to_csv(f"{WORK_DIR}/action_budget_summary_4_6.csv", index=False)
 sens_df.to_csv(f"{WORK_DIR}/save_rate_sensitivity_4_6.csv", index=False)
 global_mech.reset_index().rename(columns={"index": "mechanism"}).to_csv(f"{WORK_DIR}/shap_summary_4_6.csv", index=False)
