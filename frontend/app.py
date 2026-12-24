@@ -43,9 +43,9 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # TAB 1: CHURN PREDICTIONS & ACTIONS OVERVIEW
 # ---------------------------------------------------------
 with tab1:
-    st.subheader("14-Day Churn Predictions & Recommended Actions")
+    st.subheader("14-Day Flagged Churners & Recommended Actions (Top-10% Risk List)")
     save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
-    flagged = users[users["pred_churn"] == 1].sort_values("p_xgb", ascending=False).copy()
+    flagged = users[users["in_top10"] == 1].sort_values("p_xgb", ascending=False).copy()
 
     total_users = len(users)
     total_churners = int(users["is_churn"].sum())
@@ -56,9 +56,9 @@ with tab1:
     est_saved = caught * (save_rate_pct / 100)
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Predicted Churners", f"{n_flagged:,} / {total_users:,}", f"{n_flagged / total_users * 100:.1f}% of users")
-    k2.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% Recall")
-    k3.metric("Prediction Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
+    k1.metric("Flagged Users (Top 10%)", f"{n_flagged:,} / {total_users:,}")
+    k2.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% of all churners")
+    k3.metric("Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
     k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / max(1, total_churners) * 100:.1f}% of all churners")
 
     st.info(
@@ -66,7 +66,7 @@ with tab1:
         "Actual retention uplift requires a randomized A/B holdout test."
     )
 
-    st.markdown("#### Recommended Company Action Breakdown (Predicted Churners)")
+    st.markdown("#### Recommended Company Action Breakdown")
     act_tbl = (
         flagged.groupby("retention_action")
         .agg(
@@ -86,6 +86,25 @@ with tab1:
         disp_act["Precision"] = (disp_act["Precision"] * 100).round(1).astype(str) + "%"
         disp_act["Avg_Risk"] = (disp_act["Avg_Risk"] * 100).round(1).astype(str) + "%"
         st.dataframe(disp_act, use_container_width=True, hide_index=True)
+
+    st.markdown("#### Full Flagged Churners List — IDs, Reasons & Recommendations (491 Users)")
+    list_view = flagged[[
+        "msno", "p_xgb", "is_churn", "auto_group", "segment",
+        "primary_mechanism", "reason_1", "reason_2", "reason_3", "retention_action"
+    ]].copy()
+    list_view["p_xgb"] = (list_view["p_xgb"] * 100).round(1).astype(str) + "%"
+    list_view["is_churn"] = np.where(list_view["is_churn"] == 1, "Churned", "Stayed")
+    list_view.columns = [
+        "User ID", "Risk %", "Actual", "Renewal", "Group",
+        "Top Driver", "Reason 1", "Reason 2", "Reason 3", "Recommended Action"
+    ]
+    st.dataframe(list_view, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download Full Flagged Users CSV",
+        data=flagged.to_csv(index=False).encode("utf-8"),
+        file_name="top10_flagged_users_4_6.csv",
+        mime="text/csv",
+    )
 
 # ---------------------------------------------------------
 # TAB 2: CUSTOMER RISK & REASON CARD
