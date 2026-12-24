@@ -33,58 +33,47 @@ st.caption(
 )
 
 tab1, tab2, tab3, tab4 = st.tabs([
-    "1. Retention Budget & Actions (O4)",
+    "1. Churn Predictions & Actions (O3–O4)",
     "2. Customer Risk & Reason Card (O2–O4)",
     "3. Early Warning & Who Is Missed (O1)",
     "4. Model Leaderboard & Proof",
 ])
 
 # ---------------------------------------------------------
-# TAB 1: RETENTION BUDGET & ACTIONS
+# TAB 1: CHURN PREDICTIONS & ACTIONS OVERVIEW
 # ---------------------------------------------------------
 with tab1:
-    st.subheader("Retention Budget Simulator")
-    col_s1, col_s2 = st.columns(2)
-    with col_s1:
-        budget_pct = st.slider("Outreach Budget (% of Expiring Users)", 5, 30, 10, step=5)
-    with col_s2:
-        save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
+    st.subheader("14-Day Churn Predictions & Recommended Actions")
+    flagged = users[users["pred_churn"] == 1].sort_values("p_xgb", ascending=False).copy()
 
-    n_target = max(1, int(len(users) * budget_pct / 100))
-    targeted = users.sort_values("p_xgb", ascending=False).head(n_target).copy()
-
+    total_users = len(users)
     total_churners = int(users["is_churn"].sum())
-    caught = int(targeted["is_churn"].sum())
-    catch_pct = caught / total_churners * 100
-    precision_pct = caught / n_target * 100
-    est_saved = caught * (save_rate_pct / 100)
+    n_flagged = len(flagged)
+    caught = int(flagged["is_churn"].sum())
+    precision_pct = caught / max(1, n_flagged) * 100
+    recall_pct = caught / max(1, total_churners) * 100
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Users Contacted", f"{n_target:,} ({budget_pct}%)")
-    k2.metric("Churners Caught", f"{caught} / {total_churners}", f"{catch_pct:.1f}% of all churners")
-    k3.metric("Precision", f"{precision_pct:.1f}%", f"{n_target - caught} false alarms")
-    k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / total_churners * 100:.1f}% of all churners")
+    k1.metric("Test Users Evaluated", f"{total_users:,}")
+    k2.metric("Predicted Churners", f"{n_flagged:,}", f"{n_flagged / total_users * 100:.1f}% of users")
+    k3.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% Recall")
+    k4.metric("Prediction Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
 
-    st.info(
-        "**Note (Caught ≠ Saved):** Flagging a churner does not guarantee saving them. "
-        "Actual retention uplift requires a randomized A/B holdout test."
-    )
-
-    st.markdown("#### Recommended Company Action Breakdown")
+    st.markdown("#### Recommended Company Action Breakdown (Predicted Churners)")
     act_tbl = (
-        targeted.groupby("retention_action")
+        flagged.groupby("retention_action")
         .agg(
-            Targeted_Users=("msno", "count"),
-            Churners_Caught=("is_churn", "sum"),
+            Flagged_Users=("msno", "count"),
+            True_Churners=("is_churn", "sum"),
             Precision=("is_churn", "mean"),
             Avg_Risk=("p_xgb", "mean"),
         )
-        .sort_values("Targeted_Users", ascending=False)
+        .sort_values("Flagged_Users", ascending=False)
         .reset_index()
     )
     col_ch, col_tb = st.columns([1.1, 1.4])
     with col_ch:
-        st.bar_chart(act_tbl.set_index("retention_action")[["Targeted_Users", "Churners_Caught"]])
+        st.bar_chart(act_tbl.set_index("retention_action")[["Flagged_Users", "True_Churners"]])
     with col_tb:
         disp_act = act_tbl.copy()
         disp_act["Precision"] = (disp_act["Precision"] * 100).round(1).astype(str) + "%"
