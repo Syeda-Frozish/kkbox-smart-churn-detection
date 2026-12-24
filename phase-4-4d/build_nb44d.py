@@ -216,7 +216,7 @@ for i, (cv_v, te_v) in enumerate(zip(cv_vals, te_vals)):
 axes[0].axvline(y_te.mean(), color="k", ls=":", lw=0.9, label=f"Random ({y_te.mean():.3f})")
 axes[0].set_yticks(y_pos, [LABELS[m] for m in order_m])
 axes[0].set(xlabel="PR-AUC", xlim=(0, 0.78), title="5-Model Comparison: CV vs Test PR-AUC")
-axes[0].legend(frameon=False, loc="lower right", fontsize=8.5)
+axes[0].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, fontsize=8.5)
 
 for m in main_df["model"]:
     pr, rc, _ = precision_recall_curve(y_te, pred_map[m])
