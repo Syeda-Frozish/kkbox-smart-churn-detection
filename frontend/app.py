@@ -44,6 +44,7 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # ---------------------------------------------------------
 with tab1:
     st.subheader("14-Day Churn Predictions & Recommended Actions")
+    save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
     flagged = users[users["pred_churn"] == 1].sort_values("p_xgb", ascending=False).copy()
 
     total_users = len(users)
@@ -52,12 +53,18 @@ with tab1:
     caught = int(flagged["is_churn"].sum())
     precision_pct = caught / max(1, n_flagged) * 100
     recall_pct = caught / max(1, total_churners) * 100
+    est_saved = caught * (save_rate_pct / 100)
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Test Users Evaluated", f"{total_users:,}")
-    k2.metric("Predicted Churners", f"{n_flagged:,}", f"{n_flagged / total_users * 100:.1f}% of users")
-    k3.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% Recall")
-    k4.metric("Prediction Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
+    k1.metric("Predicted Churners", f"{n_flagged:,} / {total_users:,}", f"{n_flagged / total_users * 100:.1f}% of users")
+    k2.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% Recall")
+    k3.metric("Prediction Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
+    k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / max(1, total_churners) * 100:.1f}% of all churners")
+
+    st.info(
+        "**Note (Caught ≠ Saved):** Flagging a churner does not guarantee saving them. "
+        "Actual retention uplift requires a randomized A/B holdout test."
+    )
 
     st.markdown("#### Recommended Company Action Breakdown (Predicted Churners)")
     act_tbl = (
