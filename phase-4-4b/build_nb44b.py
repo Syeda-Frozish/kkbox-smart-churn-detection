@@ -101,6 +101,16 @@ assert P["snapshots (4.1)"] and P["model_data (4.2)"] and P["eval_utils (4.2)"],
 sys.path.insert(0, os.path.dirname(P["eval_utils (4.2)"]))
 import eval_utils as ev
 
+from IPython.display import display, HTML
+
+def show_html(df, title, color="#2a78d6", index=False):
+    display(HTML(f"<h4>{title}</h4>"))
+    st = df.style if index else df.style.hide(axis="index")
+    display(st.set_table_styles([
+        {"selector": "th", "props": [("background-color", color), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+        {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0"), ("white-space", "nowrap")]},
+    ]))
+
 read = lambda p, **kw: pd.read_parquet(p, **kw) if p.endswith(".parquet") else pd.read_csv(p)
 """
 )
@@ -304,8 +314,7 @@ show_cols = [
 ]
 cv_table = cv_df[show_cols].sort_values("mean_test_score", ascending=False).copy()
 cv_table["train_cv_gap"] = cv_table["mean_train_score"] - cv_table["mean_test_score"]
-print("Top 8 XGBoost configurations (sorted by 5-fold CV PR-AUC):")
-print(cv_table.head(8).round(4).to_string(index=False))
+show_html(cv_table.head(8).round(4), "Top 8 XGBoost Configurations (5-Fold CV PR-AUC)")
 
 best_params = {k.replace("clf__", ""): v for k, v in gs.best_params_.items()}
 best_cv_pr = float(gs.best_score_)
@@ -422,7 +431,7 @@ show = [
     "precision", "recall", "f1", "recall_top10", "precision_top10",
     "brier", "log_loss", "threshold", "tp", "fp", "fn", "tn",
 ]
-print(res[show].round(4).T.to_string())
+show_html(res[show].round(4).T.reset_index().rename(columns={"index": "Metric"}), "Phase 4.4b Test Results (Raw vs Calibrated XGBoost)")
 """
 )
 
@@ -532,10 +541,8 @@ plt.tight_layout()
 plt.savefig(f"{WORK_DIR}/explain_4_4b.png", dpi=150)
 plt.show()
 
-print("Top 10 XGBoost features:")
-print(top15[::-1][:10].round(4).to_string())
-print("\\nMechanism importance share (%):")
-print(mech_share[::-1].round(2).to_string())
+show_html(top15[::-1][:10].round(4).reset_index().rename(columns={"index": "Feature", 0: "Gain"}), "Top 10 XGBoost Features")
+show_html(mech_share[::-1].round(2).reset_index().rename(columns={"index": "Mechanism", 0: "Share (%)"}), "XGBoost Mechanism Importance Share (%)", color="#1b9e77")
 """
 )
 

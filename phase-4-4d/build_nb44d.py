@@ -86,6 +86,15 @@ assert all(P.values()), "Missing one or more input files from Phases 4.2, 4.3, 4
 sys.path.insert(0, os.path.dirname(P["eval_utils"]))
 import eval_utils as ev
 
+from IPython.display import display, HTML
+
+def show_html(df, title, color="#2a78d6"):
+    display(HTML(f"<h4>{title}</h4>"))
+    display(df.style.hide(axis="index").set_table_styles([
+        {"selector": "th", "props": [("background-color", color), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+        {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0"), ("white-space", "nowrap")]},
+    ]))
+
 read = lambda p: pd.read_parquet(p) if p.endswith(".parquet") else pd.read_csv(p)
 """
 )
@@ -116,9 +125,8 @@ cols = [
     "roc_auc", "precision", "recall", "f1", "recall_top10", "precision_top10",
     "brier", "log_loss", "threshold",
 ]
-print("=== PRIMARY 5-MODEL COMPARISON (sorted by 5-fold CV PR-AUC of raw tuned model) ===")
+show_html(main_df[cols].round(4), "Primary 5-Model Comparison (Sorted by 5-Fold CV PR-AUC of Raw Tuned Model)")
 print("Note: CV scores are slightly optimistic because hyperparameters were tuned on them; Test PR-AUC is the honest estimate.")
-print(main_df[cols].round(4).to_string(index=False))
 
 winner_row = main_df.iloc[0]
 winner_name = winner_row["model"]
@@ -166,8 +174,7 @@ for other in [m for m in main_df["model"] if m != winner_name]:
     })
 
 boot_df = pd.DataFrame(boot_rows)
-print("\\n=== PAIRED BOOTSTRAP ON TEST PR-AUC (1,000 resamples) ===")
-print(boot_df.round(4).to_string(index=False))
+show_html(boot_df.round(4), "Paired Bootstrap Significance Tests on Test PR-AUC (1,000 Resamples)", color="#1b9e77")
 """
 )
 

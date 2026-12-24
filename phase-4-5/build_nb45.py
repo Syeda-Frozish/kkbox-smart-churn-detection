@@ -109,6 +109,15 @@ assert all(P.values()), "Attach Phase 4.1 and Phase 4.2 outputs."
 sys.path.insert(0, os.path.dirname(P["eval_utils (4.2)"]))
 import eval_utils as ev
 
+from IPython.display import display, HTML
+
+def show_html(df, title, color="#2a78d6"):
+    display(HTML(f"<h4>{title}</h4>"))
+    display(df.style.hide(axis="index").set_table_styles([
+        {"selector": "th", "props": [("background-color", color), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
+        {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0"), ("white-space", "nowrap")]},
+    ]))
+
 read = lambda p, **kw: pd.read_parquet(p, **kw) if p.endswith(".parquet") else pd.read_csv(p)
 """
 )
@@ -173,8 +182,7 @@ for ld in LEADS:
         "in_common_set": int(sub["msno"].isin(common_users).sum()),
     })
 elig_df = pd.DataFrame(elig_rows)
-print("=== USER ELIGIBILITY ACROSS LEADS ===")
-print(elig_df.round(4).to_string(index=False))
+show_html(elig_df.round(4), "User Eligibility Across Leads (30, 14, 7, 0 Days)")
 print(f"Common eligible users across all 4 leads: {len(common_users):,}")
 """
 )
@@ -326,8 +334,7 @@ show_l = [
     "pr_auc", "pr_auc_ci_low", "pr_auc_ci_high", "recall_top10", "precision_top10",
     "roc_auc", "f1", "brier", "threshold",
 ]
-print("=== LEAD-TIME CURVE (COMMON VS FULL ELIGIBLE SET) ===")
-print(lead_df[show_l].round(4).to_string(index=False))
+show_html(lead_df[show_l].round(4), "O1 Lead-Time Curve (Common vs Full Eligible Set)")
 print(f"Lead-time runs finished in {(time.time() - t0)/60:.1f} min")
 """
 )
@@ -436,8 +443,7 @@ for col in ["auto_group", "user_type", "silent_group", "segment"]:
         sub_rows.append(eval_subgroup(grp, col, val))
 
 sub_df = pd.DataFrame(sub_rows)
-print("=== SUBGROUP EVALUATION (14-DAY MAIN LEAD, GLOBAL THRESHOLD & TOP-10%) ===")
-print(sub_df.round(4).to_string(index=False))
+show_html(sub_df.round(4), "14-Day Subgroup Evaluation (Global Threshold & Top-10%)", color="#1b9e77")
 
 # Extra silent-churn transparency check
 silent_all_6m = int(((te14["is_churn"] == 1) & (te14["no_listen_in_window"] == 1)).sum())
