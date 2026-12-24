@@ -191,33 +191,32 @@ Active       & 3,651 (321) & 8.8\% & 0.6214 (0.563--0.679) & 64.8\% \\
 \subsection{O3 & O4: SHAP Explanations and Action Playbook}
 Running \texttt{shap.TreeExplainer} (\texttt{tree\_path\_dependent}, additive log-odds) on \texttt{Raw XGBoost} across all $4,913$ test users confirms \textbf{Renewal friction} ($0.7638$ mean $|$log-odds$|$) and \textbf{Payment history} ($0.6920$) as the dominant drivers, followed by Disengagement ($0.3566$), Price ($0.1926$), and non-actionable Context ($0.0650$).
 
-We assign each Top-10\% flagged user ($491$ users; $258/421 = 61.3\%$ caught, 95\% CI $[57.4\%, 66.0\%]$; $233$ false alarms, $47.5\%$) a retention action hypothesis based on their largest positive actionable SHAP mechanism and segment (Fig.~\ref{fig:shap}):
+To maximize outreach precision and minimize false alarms, we deploy a tighter Top-5\% action list ($245$ users; $192/421 = 45.6\%$ caught, 95\% CI $[42.0\%, 48.9\%]$; \textbf{78.4\% precision}, 95\% CI $[71.0\%, 84.1\%]$; only $53$ false alarms, $21.6\%$, vs.\ $52.5\%$ precision at Top-10\%) and assign each flagged user a retention action hypothesis based on their largest positive actionable SHAP mechanism and segment (Fig.~\ref{fig:shap}):
 \begin{itemize}
-    \item \textbf{1-Click Renewal + Auto-Renew Bonus} ($260$ users, $86$ churners, $33.1\%$ precision).
-    \item \textbf{Early Payment Reminder + Grace-Period Offer} ($174$ users, $140$ churners, \textbf{80.5\% precision}).
-    \item \textbf{Payment Method Check + Frictionless Prompt} ($45$ users, $29$ churners, $64.4\%$ precision).
-    \item \textbf{Low-Cost Win-Back / Playlist Rescue} ($12$ users, $3$ churners).
+    \item \textbf{Early Payment Reminder + Grace-Period Offer} ($173$ users, $140$ churners, \textbf{80.9\% precision}).
+    \item \textbf{1-Click Renewal + Auto-Renew Bonus} ($44$ users, $26$ churners, $59.1\%$ precision).
+    \item \textbf{Payment Method Check + Frictionless Prompt} ($28$ users, $26$ churners, \textbf{92.9\% precision}).
 \end{itemize}
-Because catching a churner does not guarantee saving them~\cite{belchior2024}, Table~\ref{tab:sens} reports expected saves across assumed save rates ($10\%\text{--}30\%$): $25.8$ to $77.4$ saved churners, pending A/B holdout testing.
+Because catching a churner does not guarantee saving them~\cite{belchior2024}, Table~\ref{tab:sens} reports expected saves across assumed save rates ($10\%\text{--}30\%$): $19.2$ to $57.6$ saved churners ($4.6\%\text{--}13.7\%$ of all churners), pending A/B holdout testing.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figures/shap_4_6.png}
-\caption{Global mechanism SHAP impact (mean $|$log-odds$|$) and O4 action playbook allocation across the 491 Top-10\% flagged test users.}
+\caption{Global mechanism SHAP impact (mean $|$log-odds$|$) and O4 action playbook allocation across the 245 Top-5\% flagged test users.}
 \label{fig:shap}
 \end{figure}
 
 \begin{table}[!t]
 \centering
-\caption{Save-Rate Sensitivity for Top-10\% Budget (258 Churners Caught)}
+\caption{Save-Rate Sensitivity for Top-5\% Budget (192 Churners Caught)}
 \label{tab:sens}
 \begin{tabular}{@{}ccc@{}}
 \toprule
 Assumed Save Rate & Est.\ Saved Churners & \% of All Churners \\
 \midrule
-10\% & 25.8 & 6.1\% \\
-20\% & 51.6 & 12.3\% \\
-30\% & 77.4 & 18.4\% \\
+10\% & 19.2 & 4.6\% \\
+20\% & 38.4 & 9.1\% \\
+30\% & 57.6 & 13.7\% \\
 \bottomrule
 \end{tabular}
 \end{table}

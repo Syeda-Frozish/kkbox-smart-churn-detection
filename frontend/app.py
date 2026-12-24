@@ -43,9 +43,9 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # TAB 1: CHURN PREDICTIONS & ACTIONS OVERVIEW
 # ---------------------------------------------------------
 with tab1:
-    st.subheader("14-Day Flagged Churners & Recommended Actions (Top-10% Risk List)")
+    st.subheader("14-Day Flagged Churners & Recommended Actions (Top-5% Risk List)")
     save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
-    flagged = users[users["in_top10"] == 1].sort_values("p_xgb", ascending=False).copy()
+    flagged = users[users["in_top5"] == 1].sort_values("p_xgb", ascending=False).copy()
 
     total_users = len(users)
     total_churners = int(users["is_churn"].sum())
@@ -56,7 +56,7 @@ with tab1:
     est_saved = caught * (save_rate_pct / 100)
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Flagged Users (Top 10%)", f"{n_flagged:,} / {total_users:,}")
+    k1.metric("Flagged Users (Top 5%)", f"{n_flagged:,} / {total_users:,}")
     k2.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% of all churners")
     k3.metric("Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
     k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / max(1, total_churners) * 100:.1f}% of all churners")
@@ -87,7 +87,7 @@ with tab1:
         disp_act["Avg_Risk"] = (disp_act["Avg_Risk"] * 100).round(1).astype(str) + "%"
         st.dataframe(disp_act, use_container_width=True, hide_index=True)
 
-    st.markdown("#### Full Flagged Churners List — IDs, Reasons & Recommendations (491 Users)")
+    st.markdown("#### Full Flagged Churners List — IDs, Reasons & Recommendations (245 Users)")
     list_view = flagged[[
         "msno", "p_xgb", "is_churn", "auto_group", "segment",
         "primary_mechanism", "reason_1", "reason_2", "reason_3", "retention_action"
@@ -102,7 +102,7 @@ with tab1:
     st.download_button(
         "Download Full Flagged Users CSV",
         data=flagged.to_csv(index=False).encode("utf-8"),
-        file_name="top10_flagged_users_4_6.csv",
+        file_name="top5_flagged_users_4_6.csv",
         mime="text/csv",
     )
 
@@ -113,7 +113,7 @@ with tab2:
     st.subheader("Individual Customer Risk & Retention Playbook")
     f1, f2, f3, f4 = st.columns(4)
     with f1:
-        tier_filter = st.selectbox("Risk Tier", ["Top-10% Flagged (491 users)", "All Test Users (4,913)"])
+        tier_filter = st.selectbox("Risk Tier", ["Top-5% Flagged (245 users)", "All Test Users (4,913)"])
     with f2:
         auto_filter = st.selectbox("Renewal Type", ["All", "Manual", "Auto-renew"])
     with f3:
@@ -122,8 +122,8 @@ with tab2:
         silent_filter = st.selectbox("Listening Status", ["All", "Silent (0 recent listen)", "Active (listened)"])
 
     df_f = users.copy()
-    if "Top-10%" in tier_filter:
-        df_f = df_f[df_f["in_top10"] == 1]
+    if "Top-5%" in tier_filter:
+        df_f = df_f[df_f["in_top5"] == 1]
     if auto_filter != "All":
         df_f = df_f[df_f["auto_group"] == auto_filter]
     if seg_filter != "All":
@@ -144,7 +144,7 @@ with tab2:
 
         card_l, card_r = st.columns([1, 1.3])
         with card_l:
-            risk_label = "HIGH RISK" if u["in_top10"] == 1 else "LOWER RISK"
+            risk_label = "HIGH RISK" if u["in_top5"] == 1 else "LOWER RISK"
             st.markdown(f"### Customer Decision Card (`{risk_label}`)")
             st.metric("14-Day Churn Probability", f"{u['p_xgb']*100:.1f}%")
             st.write(f"**User ID:** `{u['msno'][:16]}...`")

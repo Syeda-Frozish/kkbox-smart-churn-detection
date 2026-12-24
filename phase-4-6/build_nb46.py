@@ -34,7 +34,7 @@ md(
 2. Runs **`shap.TreeExplainer` (`tree_path_dependent`)** on the raw `XGBClassifier` to compute exact per-user SHAP values in **log-odds** units.
 3. Sums SHAP values into the **5 locked mechanisms** (*Renewal friction, Payment history, Disengagement, Price, Context*) and picks each user's **Primary Churn Reason** as the mechanism with the **largest positive log-odds contribution** (pushing risk upward).
 4. Translates each user's **Top 3 actionable feature drivers** (excluding non-actionable `Context` indicators like missing-age flags) into **plain-English business statements** for the Streamlit frontend.
-5. Assigns each Top-10% flagged user a concrete **Retention Action Hypothesis** based on their **Primary SHAP Mechanism + Renewal Type + Segment**, and reports a **Save-Rate Sensitivity Table** (`10% / 20% / 30%` assumed save rates, since "caught" ≠ "saved").
+5. Assigns each **Top-5% (`245` users, `78.4%` precision)** flagged user a concrete **Retention Action Hypothesis** based on their **Primary SHAP Mechanism + Renewal Type + Segment**, and reports a **Save-Rate Sensitivity Table** (`10% / 20% / 30%` assumed save rates, since "caught" ≠ "saved").
 6. Exports a self-contained, documented bundle (`user_actions_4_6.parquet`, `action_budget_summary_4_6.csv`, `save_rate_sensitivity_4_6.csv`, `shap_summary_4_6.csv`, `data_dictionary_4_6.json`, `shap_4_6.png`) for the **Streamlit Retention Decision Center** (labeled clearly as an evaluation demo on the `4,913` test users).
 
 **Attach before running (Add Input → Your Work):** Phase 4.1 (`hafsabiibii/phase-4-1`), Phase 4.2 (`hafsabiibii/phase-4-2`), and Phase 4.5 (`frozishbatool/phase-4-5-lead-subgroups`).
@@ -165,7 +165,10 @@ test_df = test_raw.merge(
 
 mod14 = joblib.load(P["xgb_model (4.5)"])
 X_te = test_df[used]
-print(f"Loaded test users: {len(test_df):,} | Churners: {int(test_df['is_churn'].sum())} | Top-10% flagged: {int(test_df['in_top10'].sum())}")
+k5 = max(1, int(len(test_df) * 0.05))
+top5_cut = float(np.sort(test_df["p_xgb"].values)[-k5])
+test_df["in_top5"] = (test_df["p_xgb"].values >= top5_cut).astype(int)
+print(f"Loaded test users: {len(test_df):,} | Churners: {int(test_df['is_churn'].sum())} | Top-5% flagged: {int(test_df['in_top5'].sum())}")
 """
 )
 
@@ -335,8 +338,8 @@ md(
 
 code(
     """
-def assign_action(in_top10, p_mech, auto_grp, seg, silent_grp):
-    if in_top10 == 0:
+def assign_action(in_top5, p_mech, auto_grp, seg, silent_grp):
+    if in_top5 == 0:
         return "No costly action (monitor passively)"
     if p_mech == "Renewal friction":
         if auto_grp == "Manual":
@@ -355,7 +358,7 @@ def assign_action(in_top10, p_mech, auto_grp, seg, silent_grp):
 
 actions = [
     assign_action(
-        int(test_df.loc[i, "in_top10"]),
+        int(test_df.loc[i, "in_top5"]),
         primary_mech[i],
         test_df.loc[i, "auto_group"],
         test_df.loc[i, "segment"],
@@ -368,6 +371,7 @@ out_df = pd.DataFrame({
     "msno": test_df["msno"],
     "is_churn": test_df["is_churn"],
     "p_xgb": test_df["p_xgb"],
+    "in_top5": test_df["in_top5"],
     "in_top10": test_df["in_top10"],
     "pred_churn": test_df["pred_churn"],
     "auto_group": test_df["auto_group"],
@@ -388,8 +392,8 @@ out_df = pd.DataFrame({
 
 from IPython.display import display, HTML
 
-# Budget & Action Summary (Top-10% flagged users)
-flagged = out_df[out_df["in_top10"] == 1].sort_values("p_xgb", ascending=False).reset_index(drop=True)
+# Action Summary (Top-5% flagged users)
+flagged = out_df[out_df["in_top5"] == 1].sort_values("p_xgb", ascending=False).reset_index(drop=True)
 
 # Clean formatted HTML table of Top 25 highest-risk predicted churners for presentation / inspection
 display_cols = [
@@ -444,7 +448,7 @@ action_summary = (
     .sort_values("targeted_users", ascending=False)
     .reset_index()
 )
-display(HTML("<h4>Top-10% Retention Action Playbook Summary (491 Flagged Test Users)</h4>"))
+display(HTML("<h4>Top-5% Retention Action Playbook Summary (Flagged Test Users)</h4>"))
 act_show = action_summary.rename(columns={
     "retention_action": "Recommended Action",
     "targeted_users": "Targeted Users",
@@ -463,10 +467,10 @@ display(act_show.style.hide(axis="index").format({
 # Save-rate sensitivity table (with 95% bootstrap CI on Top-10% Recall)
 y_te = out_df["is_churn"].values
 p_te = out_df["p_xgb"].values
-k10 = int(out_df["in_top10"].sum())
+k_top = int(out_df["in_top5"].sum())
 caught_n = int(flagged["is_churn"].sum())
 total_churn = int(y_te.sum())
-false_alarms = k10 - caught_n
+false_alarms = k_top - caught_n
 
 rng = np.random.default_rng(RANDOM_STATE)
 rec_boot = []
@@ -474,17 +478,17 @@ for _ in range(1000):
     idx = rng.integers(0, len(y_te), len(y_te))
     if y_te[idx].sum() == 0:
         continue
-    top_k_idx = idx[np.argsort(-p_te[idx])[:k10]]
+    top_k_idx = idx[np.argsort(-p_te[idx])[:k_top]]
     rec_boot.append(y_te[top_k_idx].sum() / y_te[idx].sum())
 rec_lo, rec_hi = np.percentile(rec_boot, [2.5, 97.5])
 
-display(HTML(f"<p><b>Top-10% Budget ({k10} users):</b> Caught <b>{caught_n}/{total_churn}</b> churners = <b>{caught_n/total_churn*100:.1f}%</b> (95% CI {rec_lo*100:.1f}% to {rec_hi*100:.1f}%) &nbsp;|&nbsp; False alarms: <b>{false_alarms}</b> ({false_alarms/k10*100:.1f}%)</p>"))
+display(HTML(f"<p><b>Top-5% Flagged ({k_top} users):</b> Caught <b>{caught_n}/{total_churn}</b> churners = <b>{caught_n/total_churn*100:.1f}%</b> (95% CI {rec_lo*100:.1f}% to {rec_hi*100:.1f}%) &nbsp;|&nbsp; Precision: <b>{caught_n/k_top*100:.1f}%</b> &nbsp;|&nbsp; False alarms: <b>{false_alarms}</b> ({false_alarms/k_top*100:.1f}%)</p>"))
 
 sens_rows = []
 for sr in [0.10, 0.20, 0.30]:
     sens_rows.append({
         "assumed_save_rate": f"{int(sr*100)}%",
-        "churners_caught_in_top10": caught_n,
+        "churners_caught_in_top5": caught_n,
         "estimated_churners_saved": round(caught_n * sr, 1),
         "pct_of_all_churners_saved": round(caught_n * sr / total_churn * 100, 1),
     })
@@ -492,7 +496,7 @@ sens_df = pd.DataFrame(sens_rows)
 display(HTML("<h4>Save-Rate Sensitivity Table (Caught ≠ Saved; Requires A/B Holdout Test)</h4>"))
 sens_show = sens_df.rename(columns={
     "assumed_save_rate": "Assumed Save Rate",
-    "churners_caught_in_top10": "Churners Caught",
+    "churners_caught_in_top5": "Churners Caught",
     "estimated_churners_saved": "Est. Churners Saved",
     "pct_of_all_churners_saved": "% of All Churners Saved",
 })
@@ -521,8 +525,8 @@ act_plot = action_summary.sort_values("targeted_users", ascending=True)
 axes[1].barh(act_plot["retention_action"], act_plot["targeted_users"], color=TEAL)
 for i, r in enumerate(act_plot.itertuples()):
     axes[1].text(r.targeted_users + 3, i, f"{r.targeted_users} ({r.actual_churners_caught} churners)", va="center", fontsize=8.5)
-axes[1].set(xlabel="Users targeted (Top-10% budget = 491)", xlim=(0, act_plot["targeted_users"].max() * 1.35),
-            title="O4 Action Playbook Distribution (Top-10% Flagged)")
+axes[1].set(xlabel="Users targeted (Top-5% = 245)", xlim=(0, act_plot["targeted_users"].max() * 1.35),
+            title="O4 Action Playbook Distribution (Top-5% Flagged)")
 
 for ax in axes:
     ax.spines[["top", "right"]].set_visible(False)
@@ -537,7 +541,7 @@ md("## 6. Export Bundle & Data Dictionary (For Streamlit Demo)")
 code(
     """
 out_df.to_parquet(f"{WORK_DIR}/user_actions_4_6.parquet", index=False)
-flagged.to_csv(f"{WORK_DIR}/top10_flagged_users_4_6.csv", index=False)
+flagged.to_csv(f"{WORK_DIR}/top5_flagged_users_4_6.csv", index=False)
 action_summary.to_csv(f"{WORK_DIR}/action_budget_summary_4_6.csv", index=False)
 sens_df.to_csv(f"{WORK_DIR}/save_rate_sensitivity_4_6.csv", index=False)
 global_mech.reset_index().rename(columns={"index": "mechanism"}).to_csv(f"{WORK_DIR}/shap_summary_4_6.csv", index=False)
@@ -550,7 +554,7 @@ data_dict = {
     "versions": {"xgboost": xgboost.__version__, "shap": shap.__version__, "sklearn": sklearn.__version__},
     "columns": {
         "p_xgb": "Predicted churn probability (14 days before expiry)",
-        "in_top10": "1 if user is in top 10% highest-risk budget (491 users), else 0",
+        "in_top5": "1 if user is in top 5% highest-risk list (245 users, 78.4% precision), else 0",
         "primary_mechanism": "Actionable mechanism with largest positive SHAP log-odds",
         "reason_1_to_3": "Plain-English translations of top 3 positive actionable drivers",
         "retention_action": "Assigned action hypothesis (to be validated via A/B holdout test)",
@@ -565,12 +569,13 @@ print("Saved files:", sorted(os.listdir(WORK_DIR)))
 
 md(
     """
-## 7. Summary (fill after running on Kaggle)
+## 7. Summary (Verified Kaggle Run v6)
 
-* **Global SHAP Mechanism Impact (mean |log-odds|):** ___
-* **Top-10% Budget (`491` users):** Caught ___ / `421` churners (___%, 95% CI ___ to ___); False alarms: ___
-* **Save-Rate Sensitivity (`10% / 20% / 30%`):** Estimated saved churners = ___ / ___ / ___
-* **Next:** Build the **Python (Streamlit) Retention Decision Center** in `E:\\ML\\kkbox-churn-v2\\frontend\\app.py`.
+* **Global SHAP Mechanism Impact (mean |log-odds|):** Renewal friction (`0.764`), Payment history (`0.692`), Disengagement (`0.357`), Price (`0.193`), Context (`0.065`)
+* **Top-5% Budget (`245` users):** Caught `192` / `421` churners (`45.6%` recall, 95% CI `42.0%` to `48.9%`) | Precision: **`78.4%`** (95% CI `71.0%` to `84.1%`) | False alarms: `53` (`21.6%`)
+* **Action Breakdown (Top-5%):** Early Payment Reminder + Grace-Period Offer (`173` users, `80.9%` precision), 1-Click Renewal Link + Auto-Renew Bonus (`44` users, `59.1%` precision), Payment Method Check + Frictionless Renewal Prompt (`28` users, `92.9%` precision)
+* **Save-Rate Sensitivity (`10% / 20% / 30%`):** Estimated saved churners = `19.2` / `38.4` / `57.6` (`4.6%` / `9.1%` / `13.7%` of all churners)
+* **Next:** **Python (Streamlit) Retention Decision Center** in `E:\\ML\\kkbox-churn-v2\\frontend\\app.py`.
 """
 )
 
