@@ -25,7 +25,7 @@
 \maketitle
 
 \begin{abstract}
-Most churn models only check a user at the end of a billing cycle and give a single risk score. This does not tell a company how early a churner can be spotted, which users the model misses, or what action to take. In this paper, we build and test a clean, leak-free churn prediction pipeline on 24,684 KKBox music subscribers whose plans expire in March 2017 (8.57\% test churn). Our main model predicts churn 14 days before each user's expiry date using only past listening logs and payments. All data filling, scaling, and K-Means grouping ($K=3$ plus an Inactive group) are fitted inside each 5-fold cross-validation (CV) training fold. Across five model families (Logistic Regression, Decision Tree, Random Forest, K-Nearest Neighbors, and XGBoost) selected by 5-fold CV Precision-Recall AUC (PR-AUC), XGBoost achieves the highest CV PR-AUC ($0.6769 \pm 0.0280$) and test PR-AUC ($0.6320$ raw, 95\% CI $[0.5889, 0.6732]$; $0.6308$ calibrated), beating every baseline in 1,000 paired bootstrap tests ($p < 0.01$). To verify our 14-day timing (O1), we also compare 30, 14, 7, and 0 days before expiry on a common set of 23,912 users, confirming 14 days as the best early-warning point (test PR-AUC $0.6207$, Top-10\% recall $62.1\%$ vs.\ $0.5149$ and $56.6\%$ at 30 days). Checking errors across user groups under a Top-10\% benchmark shows large gaps: the model catches $80.7\%$ of manual-renewal churners and $83.3\%$ of new-user churners ($<98$ days), but only $38.3\%$ of auto-renew churners and $50.0\%$ of silent churners (users with zero recent 14-day listening, who make up $23.8\%$ of all churners). Finally, we use SHAP explanations in log-odds to assign retention actions to the Top-5\% highest-risk users ($245$ users, $78.4\%$ precision) and report expected saves across $10\%$ to $30\%$ save rates.
+Most churn models only check a user at the end of a billing cycle and give a single risk score. This does not tell a company how early a churner can be spotted, which users the model misses, or what action to take. In this paper, we build and test a clean, leak-free churn prediction pipeline on 24,684 KKBox music subscribers whose plans expire in March 2017 (8.57\% test churn). Our main model predicts churn 14 days before each user's expiry date using only past listening logs and payments. All data filling, scaling, and K-Means grouping ($K=3$ plus an Inactive group) are fitted inside each 5-fold cross-validation (CV) training fold. Across five model families (Logistic Regression, Decision Tree, Random Forest, K-Nearest Neighbors, and XGBoost) selected by 5-fold CV Precision-Recall AUC (PR-AUC), XGBoost achieves the highest CV PR-AUC ($0.6769 \pm 0.0280$) and test PR-AUC ($0.6320$ raw, 95\% CI $[0.5889, 0.6732]$; $0.6308$ calibrated), beating every baseline in 99.6\% to 100\% of 1,000 paired bootstrap tests. To verify our 14-day timing (O1), we also compare 30, 14, 7, and 0 days before expiry on a common set of 23,912 users, confirming 14 days as the best trade-off between early warning and accuracy (test PR-AUC $0.6207$, Top-10\% recall $62.1\%$ vs.\ $0.5149$ and $56.6\%$ at 30 days, while 7d and 0d reach $0.6376$ and $0.6394$). Checking errors across user groups under a Top-10\% benchmark shows large gaps: the model catches $80.7\%$ of manual-renewal churners and $83.3\%$ of new-user churners ($<98$ days), but only $38.3\%$ of auto-renew churners and $50.0\%$ of silent churners (users with zero recent 14-day listening, who make up $23.8\%$ of all churners). Finally, we use SHAP explanations in log-odds to assign retention actions to the Top-5\% highest-risk users ($245$ users, $78.4\%$ precision) and report expected saves across $10\%$ to $30\%$ save rates.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -40,7 +40,7 @@ Most published studies on the WSDM KKBox dataset focus on overall ranking scores
 To our knowledge, while earlier work shows that billing and contract features carry more signal than listening logs on KKBox~\cite{han2026}, no prior study measures which churner groups are missed under a fixed contact limit alongside a retrained early-warning curve. Our main contributions are:
 \begin{enumerate}
     \item \textbf{Group and Budget Error Analysis:} Under a Top-10\% contact limit ($491$ of $4,913$ test users), we show that the overall catch rate ($61.3\%$) hides a big gap between manual churners ($80.7\%$ caught) and auto-renew ($38.3\%$) or silent ($50.0\%$) churners.
-    \item \textbf{Leak-Free Early-Warning Curve:} By retraining on a common set of $23,912$ users at 30, 14, 7, and 0 days before expiry, we show that 14 days before expiry is the best point to act.
+    \item \textbf{Leak-Free Early-Warning Curve:} By retraining on a common set of $23,912$ users at 30, 14, 7, and 0 days before expiry, we show that 14 days before expiry is the best trade-off between accuracy and time to act.
     \item \textbf{Clear Reasons and Retention Actions:} We pair feature group ablation with SHAP values to give each Top-5\% user ($245$ users, $78.4\%$ precision) a plain-English reason and a matching retention action, and show save-rate estimates ($10\%$ to $30\%$) without assuming that every caught user is saved.
 \end{enumerate}
 
@@ -89,7 +89,7 @@ Table~\ref{tab:models} and Fig.~\ref{fig:compare} show the results for all five 
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-Model & CV PR (raw) & Test PR (95\% CI) & ROC & F1 & R@10\% & Brier \\
+Model & CV PR (raw)$^*$ & Test PR (95\% CI) & ROC & F1 & R@10\% & Brier \\
 \midrule
 XGB (raw) & \textbf{0.6769} & \textbf{0.6320} (0.589--0.673) & \textbf{0.890} & \textbf{0.589} & 61.3\% & \textbf{0.0474} \\
 XGB (cal) & 0.6769 & 0.6308 (0.587--0.673) & 0.889 & 0.581 & 61.3\% & 0.0475 \\
@@ -99,6 +99,8 @@ LR        & 0.5990 & 0.5531 (0.505--0.599) & 0.859 & 0.536 & 58.7\% & 0.1193 \\
 KNN (cal) & 0.5443 & 0.5270 (0.478--0.576) & 0.836 & 0.487 & 54.9\% & 0.0550 \\
 \bottomrule
 \end{tabular}
+\\[2pt]
+{\footnotesize $^*$Calibrated OOF PR-AUC: XGB (cal) 0.6680, RF (cal) 0.6449, KNN (cal) 0.5538.}
 \end{table}
 
 \begin{figure}[!t]
@@ -128,7 +130,7 @@ Fig.~\ref{fig:ablation} shows the 5-fold CV ablation test on LR and DT. \textbf{
 \end{figure}
 
 \subsection{O1: Early-Warning Lead Curve (30, 14, 7, 0 Days)}
-Because the number of eligible users changes slightly at each lead ($23,912$ at 30d vs.\ $24,677$ at 14d/7d and $24,680$ at 0d), we retrained \texttt{Raw XGBoost} at each lead on the \textbf{common set of users} ($23,912$ users; $4,759$ test / $396$ churners) for a fair comparison (Fig.~\ref{fig:lead} and Table~\ref{tab:lead}). Moving from 30 to 14 days gives a large jump of $+0.1058$ PR-AUC ($0.5149 \to 0.6207$) and $+5.5$ points in Top-10\% recall ($56.6\% \to 62.1\%$). Gains after 14 days ($7$d: $0.6376$; $0$d: $0.6394$) are small. Therefore, \textbf{14 days before expiry} is the best point for early warning.
+Because the number of eligible users changes slightly at each lead ($23,912$ at 30d vs.\ $24,677$ at 14d/7d and $24,680$ at 0d), we retrained \texttt{Raw XGBoost} at each lead on the \textbf{common set of users} ($23,912$ users; $4,759$ test / $396$ churners) for a fair comparison (Fig.~\ref{fig:lead} and Table~\ref{tab:lead}). Moving from 30 to 14 days gives a large jump of $+0.1058$ PR-AUC ($0.5149 \to 0.6207$) and $+5.5$ points in Top-10\% recall ($56.6\% \to 62.1\%$). Gains after 14 days ($7$d: $0.6376$; $0$d: $0.6394$) are small while leaving less time to contact users. Thus, \textbf{14 days before expiry} is the best trade-off for early warning.
 
 \begin{table}[!t]
 \centering
@@ -155,7 +157,7 @@ Lead & Test PR-AUC (95\% CI) & R@Top10\% & ROC-AUC & F1 & Brier \\
 \end{figure}
 
 \subsection{Group & Silent Churn Error Analysis (Who Is Missed?)}
-Testing the 14-day model at the standard Top-10\% benchmark (491 users) across user groups (all with $\ge 39$ test churners, meeting our $\ge 30$ rule) shows clear gaps (Table~\ref{tab:subgroups}, Fig.~\ref{fig:subgroups}). Note that we use Top-10\% here as a consistent benchmark with O1 and Table~\ref{tab:models}, before tightening the final action list to Top-5\% in Section IV-E to maximize precision.
+Testing the 14-day model at the standard Top-10\% benchmark (491 users) across user groups (all groups have $\ge 30$ test churners; smallest is Declining with 39) shows clear gaps (Table~\ref{tab:subgroups}, Fig.~\ref{fig:subgroups}). Note that we use Top-10\% here as a consistent benchmark with O1 and Table~\ref{tab:models}, before tightening the final action list to Top-5\% in Section IV-E to maximize precision.
 \begin{itemize}
     \item \textbf{Manual vs.\ Auto-Renew:} Manual users ($12.2\%$ of test users, $37.9\%$ churn, $54.2\%$ of all churners) reach $0.6971$ PR-AUC and \textbf{80.7\%} catch rate in the Top-10\%. Auto-renewers ($87.8\%$ of users, $4.5\%$ churn, $45.8\%$ of all churners) reach $0.4921$ PR-AUC and only \textbf{38.3\%} catch rate.
     \item \textbf{New vs.\ Established:} New users ($<98$ days, $11.7\%$ churn) are caught well ($0.6497$ PR-AUC, \textbf{83.3\%} in Top-10\%) compared to $58.4\%$ for established users.
@@ -191,7 +193,7 @@ Active       & 3,651 (321) & 8.8\% & 0.6214 (0.563--0.679) & 64.8\% \\
 \subsection{O3 & O4: SHAP Reasons and Top-5\% Retention Actions}
 Running \texttt{shap.TreeExplainer} (\texttt{tree\_path\_dependent}, log-odds) on \texttt{Raw XGBoost} across all $4,913$ test users shows that \textbf{Renewal friction} ($0.7638$ mean $|$log-odds$|$) and \textbf{Payment history} ($0.6920$) are the top drivers, followed by Disengagement ($0.3566$), Price ($0.1926$), and non-actionable Context ($0.0650$).
 
-At a Top-10\% cut-off ($491$ users), precision was only $52.5\%$ ($233$ false alarms). To reduce false alarms and improve precision, we use a tighter Top-5\% action list ($245$ users; $192/421 = 45.6\%$ caught, 95\% CI $[42.0\%, 48.9\%]$; \textbf{78.4\% precision}, 95% CI $[71.0\%, 84.1\%]$; only $53$ false alarms, $21.6\%$) and assign each flagged user an action based on their top actionable SHAP group and segment (Fig.~\ref{fig:shap}):
+At a Top-10\% cut-off ($491$ users), precision was only $52.5\%$ ($233$ false alarms). To reduce false alarms and improve precision, we use a tighter Top-5\% action list ($245$ users; $192/421 = 45.6\%$ caught, 95\% CI $[42.0\%, 48.9\%]$; \textbf{78.4\% precision}, 95\% CI $[71.0\%, 84.1\%]$; only $53$ false alarms, $21.6\%$) and assign each flagged user an action based on their top actionable SHAP group and segment (Fig.~\ref{fig:shap}):
 \begin{itemize}
     \item \textbf{Early Payment Reminder + Grace-Period Offer} ($173$ users, $140$ churners, \textbf{80.9\% precision}).
     \item \textbf{1-Click Renewal + Auto-Renew Bonus} ($44$ users, $26$ churners, $59.1\%$ precision).
@@ -227,11 +229,11 @@ Assumed Save Rate & Est.\ Saved Churners & \% of All Churners \\
     \item \textbf{CV Optimism:} CV PR-AUC is slightly optimistic due to tuning, so test PR-AUC is the honest score. Multi-lead testing is only for O1 reporting.
     \item \textbf{Not Causal:} Ablation and SHAP show what the model relies on, not true cause and effect. The O4 actions are untested hypotheses that require a randomized A/B test.
     \item \textbf{Silent Churn Overlap:} The \texttt{rec\_active\_share == 0} rule uses listening inputs that are already given to the model.
-    \item \textbf{Grid Boundaries:} In Phase 4.3, LR ($C=1$) and DT (\texttt{min\_samples\_leaf}=50) hit the edges of our fixed parameter grid, though LR had flattened ($+0.0001$ from $C=0.1$ to $1$) and RF tested smaller leaves ($20$).
+    \item \textbf{Grid Boundaries:} Several winning settings sat at the edges of our tuning grids: LR ($C=1$), DT (\texttt{min\_samples\_leaf}=50), RF (\texttt{min\_samples\_leaf}=20), and XGBoost (\texttt{max\_depth}=3, \texttt{learning\_rate}=0.03, \texttt{min\_child\_weight}=10, \texttt{scale\_pos\_weight}=1.0), so wider grids could be tested in future work.
 \end{enumerate}
 
 \section{Conclusion}
-We built and tested a leak-free churn prediction pipeline on KKBox across five model families. Regularized \texttt{Raw XGBoost} gave the best 14-day test PR-AUC ($0.6320$) and well-calibrated probabilities ($0.0474$ Brier). Retraining across four lead times showed that 14 days before expiry is the best early-warning point, while group error analysis showed that a Top-10\% contact limit catches $80.7\%$ of manual churners but misses half of silent churners and over $60\%$ of auto-renew churners. Connecting SHAP explanations to a Top-5\% ($78.4\%$ precision) action list gives a clear, practical starting point for live A/B testing.
+We built and tested a leak-free churn prediction pipeline on KKBox across five model families. Regularized \texttt{Raw XGBoost} gave the best 14-day test PR-AUC ($0.6320$) and well-calibrated probabilities ($0.0474$ Brier). Retraining across four lead times showed that 14 days before expiry is the best early-warning trade-off, while group error analysis showed that a Top-10\% contact limit catches $80.7\%$ of manual churners but misses half of silent churners and over $60\%$ of auto-renew churners. Connecting SHAP explanations to a Top-5\% ($78.4\%$ precision) action list gives a clear, practical starting point for live A/B testing.
 
 \begin{thebibliography}{9}
 \bibitem{han2026} X.~Han, Y.~Xiao, C.~Wu, and T.~Zhang, ``How early is early enough? Design-dependent observation-window sufficiency in subscription churn prediction,'' \emph{arXiv:2607.00473}, Sep.\ 2026.

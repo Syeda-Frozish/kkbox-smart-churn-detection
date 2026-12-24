@@ -23,6 +23,26 @@ def load_data():
     return users, lead, subgroups, models, shap_sum
 
 
+def assign_action_row(row):
+    p_mech = row["primary_mechanism"]
+    auto_grp = row["auto_group"]
+    seg = row["segment"]
+    silent_grp = row["silent_group"]
+    if p_mech == "Renewal friction":
+        if auto_grp == "Manual":
+            return "1-Click Renewal Link + Auto-Renew Bonus"
+        return "Payment Method Check + Frictionless Renewal Prompt"
+    if p_mech == "Payment history":
+        return "Early Payment Reminder + Grace-Period Offer"
+    if p_mech == "Disengagement" or seg in ("Declining", "Inactive") or "Silent" in silent_grp:
+        if "Silent" in silent_grp or seg == "Inactive":
+            return "Low-Cost Win-Back Offer + Re-Engagement Push"
+        return "Personalized Playlist Rescue + New-Release Nudge"
+    if p_mech == "Price":
+        return "Targeted Plan-Fit / Loyalty Discount Offer"
+    return "General Retention Check-In"
+
+
 users, lead_df, sub_df, mod_df, shap_df = load_data()
 
 # Header
@@ -43,9 +63,23 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # TAB 1: CHURN PREDICTIONS & ACTIONS OVERVIEW
 # ---------------------------------------------------------
 with tab1:
-    st.subheader("14-Day Flagged Churners & Recommended Actions (Top-5% Risk List)")
-    save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
-    flagged = users[users["in_top5"] == 1].sort_values("p_xgb", ascending=False).copy()
+    st.subheader("14-Day Flagged Churners & Recommended Actions")
+    c_ctrl1, c_ctrl2 = st.columns([1.2, 1.8])
+    with c_ctrl1:
+        tier_mode = st.radio(
+            "Company Action Tier",
+            ["Top 5% — Focused High-Precision (245 users)", "Top 10% — Wider Coverage Benchmark (491 users)"],
+            index=0,
+        )
+    with c_ctrl2:
+        save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
+
+    is_top5 = "Top 5%" in tier_mode
+    tier_col = "in_top5" if is_top5 else "in_top10"
+    tier_label = "Top 5%" if is_top5 else "Top 10%"
+    flagged = users[users[tier_col] == 1].sort_values("p_xgb", ascending=False).copy()
+    if not is_top5:
+        flagged["retention_action"] = flagged.apply(assign_action_row, axis=1)
 
     total_users = len(users)
     total_churners = int(users["is_churn"].sum())
@@ -56,7 +90,7 @@ with tab1:
     est_saved = caught * (save_rate_pct / 100)
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Flagged Users (Top 5%)", f"{n_flagged:,} / {total_users:,}")
+    k1.metric(f"Flagged Users ({tier_label})", f"{n_flagged:,} / {total_users:,}")
     k2.metric("True Churners Caught", f"{caught} / {total_churners}", f"{recall_pct:.1f}% of all churners")
     k3.metric("Precision", f"{precision_pct:.1f}%", f"{n_flagged - caught} false alarms")
     k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / max(1, total_churners) * 100:.1f}% of all churners")
@@ -87,7 +121,7 @@ with tab1:
         disp_act["Avg_Risk"] = (disp_act["Avg_Risk"] * 100).round(1).astype(str) + "%"
         st.dataframe(disp_act, use_container_width=True, hide_index=True)
 
-    st.markdown("#### Full Flagged Churners List — IDs, Reasons & Recommendations (245 Users)")
+    st.markdown(f"#### Full Flagged Churners List — IDs, Reasons & Recommendations ({n_flagged:,} Users)")
     list_view = flagged[[
         "msno", "p_xgb", "is_churn", "auto_group", "segment",
         "primary_mechanism", "reason_1", "reason_2", "reason_3", "retention_action"
@@ -102,7 +136,7 @@ with tab1:
     st.download_button(
         "Download Full Flagged Users CSV",
         data=flagged.to_csv(index=False).encode("utf-8"),
-        file_name="top5_flagged_users_4_6.csv",
+        file_name="top5_flagged_users_4_6.csv" if is_top5 else "top10_flagged_users_4_6.csv",
         mime="text/csv",
     )
 
@@ -113,7 +147,7 @@ with tab2:
     st.subheader("Individual Customer Risk & Retention Playbook")
     f1, f2, f3, f4 = st.columns(4)
     with f1:
-        tier_filter = st.selectbox("Risk Tier", ["Top-5% Flagged (245 users)", "All Test Users (4,913)"])
+        tier_filter = st.selectbox("Risk Tier", ["Top-5% Flagged (245 users)", "Top-10% Flagged (491 users)", "All Test Users (4,913)"])
     with f2:
         auto_filter = st.selectbox("Renewal Type", ["All", "Manual", "Auto-renew"])
     with f3:
@@ -124,6 +158,9 @@ with tab2:
     df_f = users.copy()
     if "Top-5%" in tier_filter:
         df_f = df_f[df_f["in_top5"] == 1]
+    elif "Top-10%" in tier_filter:
+        df_f = df_f[df_f["in_top10"] == 1]
+        df_f["retention_action"] = df_f.apply(assign_action_row, axis=1)
     if auto_filter != "All":
         df_f = df_f[df_f["auto_group"] == auto_filter]
     if seg_filter != "All":
