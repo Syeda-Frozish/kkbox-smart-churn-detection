@@ -53,18 +53,18 @@ Ascarza et al.~\cite{ascarza2018} separated overt churn from silent churn in sub
 
 \section{Data and Method}
 \subsection{Data Window and Leakage Removal}
-From the WSDM KKBox dataset, we used 6 months of daily listening logs (\texttt{user\_logs} from Oct 2016 to Feb 2017 and \texttt{user\_logs\_v2} for Mar 2017). Daily listening seconds were clipped to $[0, 86400]$, leaving $1,932,551$ rows across $24,684$ users whose subscriptions expire in March 2017. Payment history was built only from \texttt{transactions.csv} (ending 28 Feb 2017). We did not use \texttt{transactions\_v2.csv} for input features because March renewals directly give away the churn label. Ages outside $[10, 80]$ were treated as missing.
+From the WSDM KKBox dataset, we used 6 months of daily listening logs (user\_logs from Oct 2016 to Feb 2017 and user\_logs\_v2 for Mar 2017). Daily listening seconds were clipped to $[0, 86400]$, leaving $1,932,551$ rows across $24,684$ users whose subscriptions expire in March 2017. Payment history was built only from transactions.csv (ending 28 Feb 2017). We did not use transactions\_v2.csv for input features because March renewals directly give away the churn label. Ages outside $[10, 80]$ were treated as missing.
 
-Our main model runs 14 days before each user's expiry date. To justify this choice in O1, we also build comparison snapshots at 30, 7, and 0 days before expiry using only past events before each snapshot date. Recent features cover the last 14 days, and baseline features cover the 12 weeks (84 days) before that. To measure listening drops fairly, we used daily averages and the decline score $D = (B - R)/(B + R)$, where $B$ is the baseline daily average and $R$ is the recent daily average. Users needed at least one payment before the snapshot date and at least 7 days of history (marked with a \texttt{short\_history} flag if under 98 days). At the 14-day main lead, we kept the same 80/20 split from v1: 19,764 training users (8.79\% churn) and 4,913 test users (8.57\% churn, 421 churners), with no user in both sets.
+Our main model runs 14 days before each user's expiry date. To justify this choice in O1, we also build comparison snapshots at 30, 7, and 0 days before expiry using only past events before each snapshot date. Recent features cover the last 14 days, and baseline features cover the 12 weeks (84 days) before that. To measure listening drops fairly, we used daily averages and the decline score $D = (B - R)/(B + R)$, where $B$ is the baseline daily average and $R$ is the recent daily average. Users needed at least one payment before the snapshot date and at least 7 days of history (marked with a short\_history flag if under 98 days). At the 14-day main lead, we kept the same 80/20 split from v1: 19,764 training users (8.79\% churn) and 4,913 test users (8.57\% churn, 421 churners), with no user in both sets.
 
 \subsection{Clean Per-Fold Pipeline and Feature Groups}
-To prevent any data leakage during cross-validation, all preprocessing steps were placed inside a single \texttt{scikit-learn} pipeline and fitted only on the training folds inside each 5-fold stratified CV split. This includes median imputation with missing flags, $\log(1+x)$ on 15 skewed columns, one-hot encoding (grouping rare categories below $1\%$ into \texttt{infrequent}), and K-Means ($K=3$) on 9 scaled listening features for active listeners. Users with zero listening (\texttt{has\_any\_listening == 0}) were kept in their own \emph{Inactive} group so zero rows would not pull the cluster centers. Clusters were named (\emph{Declining}, \emph{Power listeners}, \emph{Casual listeners}) using the same rules across all 5 folds. The 39 raw features ($75$ transformed columns) fall into five groups:
+To prevent any data leakage during cross-validation, all preprocessing steps were placed inside a single scikit-learn pipeline and fitted only on the training folds inside each 5-fold stratified CV split. This includes median imputation with missing flags, $\log(1+x)$ on 15 skewed columns, one-hot encoding (grouping rare categories below $1\%$ into infrequent), and K-Means ($K=3$) on 9 scaled listening features for active listeners. Users with zero listening (has\_any\_listening == 0) were kept in their own \emph{Inactive} group so zero rows would not pull the cluster centers. Clusters were named (\emph{Declining}, \emph{Power listeners}, \emph{Casual listeners}) using the same rules across all 5 folds. The 39 raw features ($75$ transformed columns) fall into five groups:
 \begin{itemize}
-    \item \textbf{Renewal friction (5 raw):} \texttt{last\_auto\_renew}, \texttt{last\_cancel}, \texttt{n\_cancels}, \texttt{n\_pay\_methods}, \texttt{last\_pay\_method}.
-    \item \textbf{Disengagement (19 raw + 4 K-Means):} recent and baseline listening, decline scores, \texttt{days\_since\_listen}, \texttt{no\_listen\_in\_window}, \texttt{has\_any\_listening}, \texttt{listened\_before\_first\_pay}.
-    \item \textbf{Payment history (5 raw):} \texttt{n\_lapses}, \texttt{n\_payments}, \texttt{history\_days}, \texttt{short\_history}, \texttt{days\_since\_payment}.
-    \item \textbf{Price (5 raw):} \texttt{last\_list\_price}, \texttt{last\_paid}, \texttt{last\_discount}, \texttt{total\_paid}, \texttt{last\_plan\_days}.
-    \item \textbf{Context (5 raw, always kept):} \texttt{age}, \texttt{reg\_days}, \texttt{city}, \texttt{registered\_via}, \texttt{gender}.
+    \item \textbf{Renewal friction (5 raw):} last\_auto\_renew, last\_cancel, n\_cancels, n\_pay\_methods, last\_pay\_method.
+    \item \textbf{Disengagement (19 raw + 4 K-Means):} recent and baseline listening, decline scores, days\_since\_listen, no\_listen\_in\_window, has\_any\_listening, listened\_before\_first\_pay.
+    \item \textbf{Payment history (5 raw):} n\_lapses, n\_payments, history\_days, short\_history, days\_since\_payment.
+    \item \textbf{Price (5 raw):} last\_list\_price, last\_paid, last\_discount, total\_paid, last\_plan\_days.
+    \item \textbf{Context (5 raw, always kept):} age, reg\_days, city, registered\_via, gender.
 \end{itemize}
 
 \subsection{Models, Tuning, and Evaluation}
@@ -86,7 +86,7 @@ Table~\ref{tab:models} and Fig.~\ref{fig:compare} show the results for all five 
 \centering
 \caption{14-Day Lead Model Comparison (19,764 Train / 4,913 Test, 8.57\% Test Churn)}
 \label{tab:models}
-\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 Model & CV PR (raw)$^*$ & Test PR (95\% CI) & ROC & F1 & R@10\% & Brier \\
@@ -99,6 +99,7 @@ LR        & 0.5990 & 0.5531 (0.505--0.599) & 0.859 & 0.536 & 58.7\% & 0.1193 \\
 KNN (cal) & 0.5443 & 0.5270 (0.478--0.576) & 0.836 & 0.487 & 54.9\% & 0.0550 \\
 \bottomrule
 \end{tabular}
+}
 \\[2pt]
 {\footnotesize $^*$Calibrated OOF PR-AUC: XGB (cal) 0.6680, RF (cal) 0.6449, KNN (cal) 0.5538.}
 \end{table}
@@ -110,7 +111,7 @@ KNN (cal) & 0.5443 & 0.5270 (0.478--0.576) & 0.836 & 0.487 & 54.9\% & 0.0550 \\
 \label{fig:compare}
 \end{figure}
 
-Fig.~\ref{fig:lift} shows the Top-$K\%$ contact lift curve and Brier calibration scores. Calibration greatly improved probabilities for RF (Brier $0.0854 \to 0.0482$) and KNN (Log Loss $0.2867 \to 0.2057$). For XGBoost, because \texttt{scale\_pos\_weight}=1.0 won during tuning, raw XGBoost already had slightly better OOF validation PR-AUC ($0.6746$ vs.\ $0.6680$) and OOF Brier ($0.0452$ vs.\ $0.0456$) than calibrated XGBoost. For this reason, we used \texttt{Raw XGBoost} in the next steps so we could run direct TreeSHAP explanations without an extra calibration step.
+Fig.~\ref{fig:lift} shows the Top-$K\%$ contact lift curve and Brier calibration scores. Calibration greatly improved probabilities for RF (Brier $0.0854 \to 0.0482$) and KNN (Log Loss $0.2867 \to 0.2057$). For XGBoost, because scale\_pos\_weight=1.0 won during tuning, raw XGBoost already had slightly better OOF validation PR-AUC ($0.6746$ vs.\ $0.6680$) and OOF Brier ($0.0452$ vs.\ $0.0456$) than calibrated XGBoost. For this reason, we used Raw XGBoost in the next steps so we could run direct TreeSHAP explanations without an extra calibration step.
 
 \begin{figure}[!t]
 \centering
@@ -130,7 +131,7 @@ Fig.~\ref{fig:ablation} shows the 5-fold CV ablation test on LR and DT. \textbf{
 \end{figure}
 
 \subsection{O1: Early-Warning Lead Curve (30, 14, 7, 0 Days)}
-Because the number of eligible users changes slightly at each lead ($23,912$ at 30d vs.\ $24,677$ at 14d/7d and $24,680$ at 0d), we retrained \texttt{Raw XGBoost} at each lead on the \textbf{common set of users} ($23,912$ users; $4,759$ test / $396$ churners) for a fair comparison (Fig.~\ref{fig:lead} and Table~\ref{tab:lead}). Moving from 30 to 14 days gives a large jump of $+0.1058$ PR-AUC ($0.5149 \to 0.6207$) and $+5.5$ points in Top-10\% recall ($56.6\% \to 62.1\%$). Gains after 14 days ($7$d: $0.6376$; $0$d: $0.6394$) are small while leaving less time to contact users. Thus, \textbf{14 days before expiry} is the best trade-off for early warning.
+Because the number of eligible users changes slightly at each lead ($23,912$ at 30d vs.\ $24,677$ at 14d/7d and $24,680$ at 0d), we retrained Raw XGBoost at each lead on the \textbf{common set of users} ($23,912$ users; $4,759$ test / $396$ churners) for a fair comparison (Fig.~\ref{fig:lead} and Table~\ref{tab:lead}). Moving from 30 to 14 days gives a large jump of $+0.1058$ PR-AUC ($0.5149 \to 0.6207$) and $+5.5$ points in Top-10\% recall ($56.6\% \to 62.1\%$). Gains after 14 days ($7$d: $0.6376$; $0$d: $0.6394$) are small while leaving less time to contact users. Thus, \textbf{14 days before expiry} is the best trade-off for early warning.
 
 \begin{table}[!t]
 \centering
@@ -161,14 +162,14 @@ Testing the 14-day model at the standard Top-10\% benchmark (491 users) across u
 \begin{itemize}
     \item \textbf{Manual vs.\ Auto-Renew:} Manual users ($12.2\%$ of test users, $37.9\%$ churn, $54.2\%$ of all churners) reach $0.6971$ PR-AUC and \textbf{80.7\%} catch rate in the Top-10\%. Auto-renewers ($87.8\%$ of users, $4.5\%$ churn, $45.8\%$ of all churners) reach $0.4921$ PR-AUC and only \textbf{38.3\%} catch rate.
     \item \textbf{New vs.\ Established:} New users ($<98$ days, $11.7\%$ churn) are caught well ($0.6497$ PR-AUC, \textbf{83.3\%} in Top-10\%) compared to $58.4\%$ for established users.
-    \item \textbf{Silent Churners:} Defining silent churners as churners with zero listening in the recent 14-day window (\texttt{rec\_active\_share == 0}), $100$ of $421$ test churners ($23.8\%$) are silent ($62/421 = 14.7\%$ had zero listening over 6 months). Although their PR-AUC is $0.6244$ ($84.5\%$ precision at the global threshold), only \textbf{50.0\%} fall into the Top-10\% list compared to $64.8\%$ of active churners.
+    \item \textbf{Silent Churners:} Defining silent churners as churners with zero listening in the recent 14-day window (rec\_active\_share == 0), $100$ of $421$ test churners ($23.8\%$) are silent ($62/421 = 14.7\%$ had zero listening over 6 months). Although their PR-AUC is $0.6244$ ($84.5\%$ precision at the global threshold), only \textbf{50.0\%} fall into the Top-10\% list compared to $64.8\%$ of active churners.
 \end{itemize}
 
 \begin{table}[!t]
 \centering
-\caption{14-Day Group Evaluation (Global Threshold & Top-10\% Cut-off)}
+\caption{14-Day Group Evaluation (Global Threshold and Top-10\% Cut-off)}
 \label{tab:subgroups}
-\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Group & $n$ (Churners) & Base Rate & Test PR-AUC (95\% CI) & Top-10\% Catch \\
@@ -181,6 +182,7 @@ Silent (0 rec.) & 1,262 (100) & 7.9\% & 0.6244 (0.526--0.710) & 50.0\% \\
 Active       & 3,651 (321) & 8.8\% & 0.6214 (0.563--0.679) & 64.8\% \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 \begin{figure}[!t]
@@ -191,7 +193,7 @@ Active       & 3,651 (321) & 8.8\% & 0.6214 (0.563--0.679) & 64.8\% \\
 \end{figure}
 
 \subsection{O3 & O4: SHAP Reasons and Top-5\% Retention Actions}
-Running \texttt{shap.TreeExplainer} (\texttt{tree\_path\_dependent}, log-odds) on \texttt{Raw XGBoost} across all $4,913$ test users shows that \textbf{Renewal friction} ($0.7638$ mean $|$log-odds$|$) and \textbf{Payment history} ($0.6920$) are the top drivers, followed by Disengagement ($0.3566$), Price ($0.1926$), and non-actionable Context ($0.0650$).
+Running shap.TreeExplainer (tree\_path\_dependent, log-odds) on Raw XGBoost across all $4,913$ test users shows that \textbf{Renewal friction} ($0.7638$ mean $|$log-odds$|$) and \textbf{Payment history} ($0.6920$) are the top drivers, followed by Disengagement ($0.3566$), Price ($0.1926$), and non-actionable Context ($0.0650$).
 
 At a Top-10\% cut-off ($491$ users), precision was only $52.5\%$ ($233$ false alarms). To reduce false alarms and improve precision, we use a tighter Top-5\% action list ($245$ users; $192/421 = 45.6\%$ caught, 95\% CI $[42.0\%, 48.9\%]$; \textbf{78.4\% precision}, 95\% CI $[71.0\%, 84.1\%]$; only $53$ false alarms, $21.6\%$) and assign each flagged user an action based on their top actionable SHAP group and segment (Fig.~\ref{fig:shap}):
 \begin{itemize}
@@ -228,12 +230,12 @@ Assumed Save Rate & Est.\ Saved Churners & \% of All Churners \\
     \item \textbf{Single Dataset and Month:} Results cover 24,684 KKBox users expiring in March 2017; sequence models on daily listening may find patterns that summary features miss.
     \item \textbf{CV Optimism:} CV PR-AUC is slightly optimistic due to tuning, so test PR-AUC is the honest score. Multi-lead testing is only for O1 reporting.
     \item \textbf{Not Causal:} Ablation and SHAP show what the model relies on, not true cause and effect. The O4 actions are untested hypotheses that require a randomized A/B test.
-    \item \textbf{Silent Churn Overlap:} The \texttt{rec\_active\_share == 0} rule uses listening inputs that are already given to the model.
-    \item \textbf{Grid Boundaries:} Several winning settings sat at the edges of our tuning grids: LR ($C=1$), DT (\texttt{min\_samples\_leaf}=50), RF (\texttt{min\_samples\_leaf}=20), and XGBoost (\texttt{max\_depth}=3, \texttt{learning\_rate}=0.03, \texttt{min\_child\_weight}=10, \texttt{scale\_pos\_weight}=1.0), so wider grids could be tested in future work.
+    \item \textbf{Silent Churn Overlap:} The rec\_active\_share == 0 rule uses listening inputs that are already given to the model.
+    \item \textbf{Grid Boundaries:} Several winning settings sat at the edges of our tuning grids: LR ($C=1$), DT (min\_samples\_leaf=50), RF (min\_samples\_leaf=20), and XGBoost (max\_depth=3, learning\_rate=0.03, min\_child\_weight=10, scale\_pos\_weight=1.0), so wider grids could be tested in future work.
 \end{enumerate}
 
 \section{Conclusion}
-We built and tested a leak-free churn prediction pipeline on KKBox across five model families. Regularized \texttt{Raw XGBoost} gave the best 14-day test PR-AUC ($0.6320$) and well-calibrated probabilities ($0.0474$ Brier). Retraining across four lead times showed that 14 days before expiry is the best early-warning trade-off, while group error analysis showed that a Top-10\% contact limit catches $80.7\%$ of manual churners but misses half of silent churners and over $60\%$ of auto-renew churners. Connecting SHAP explanations to a Top-5\% ($78.4\%$ precision) action list gives a clear, practical starting point for live A/B testing.
+We built and tested a leak-free churn prediction pipeline on KKBox across five model families. Regularized Raw XGBoost gave the best 14-day test PR-AUC ($0.6320$) and well-calibrated probabilities ($0.0474$ Brier). Retraining across four lead times showed that 14 days before expiry is the best early-warning trade-off, while group error analysis showed that a Top-10\% contact limit catches $80.7\%$ of manual churners but misses half of silent churners and over $60\%$ of auto-renew churners. Connecting SHAP explanations to a Top-5\% ($78.4\%$ precision) action list gives a clear, practical starting point for live A/B testing.
 
 \begin{thebibliography}{9}
 \bibitem{han2026} X.~Han, Y.~Xiao, C.~Wu, and T.~Zhang, ``How early is early enough? Design-dependent observation-window sufficiency in subscription churn prediction,'' \emph{arXiv:2607.00473}, Sep.\ 2026.
