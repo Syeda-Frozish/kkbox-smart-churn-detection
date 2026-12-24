@@ -39,7 +39,7 @@ Most published studies on the WSDM KKBox dataset focus on overall ranking scores
 
 To our knowledge, while earlier work shows that billing and contract features carry more signal than listening logs on KKBox~\cite{han2026}, no prior study measures which churner groups are missed under a fixed contact limit alongside a retrained early-warning curve. Our main contributions are:
 \begin{enumerate}
-    \item \textbf{Group and Budget Error Analysis:} Under a Top-10\% contact limit ($491$ of $4,913$ test users), we show that the overall catch rate ($61.3\%$) hides a big gap between manual churners ($80.7\%$ caught) and auto-renew ($38.3\%$) or silent ($50.0\%$) churners.
+    \item \textbf{Group Error Analysis:} Under a Top-10\% contact limit ($491$ of $4,913$ test users), we show that the overall catch rate ($61.3\%$) hides a big gap between manual churners ($80.7\%$ caught) and auto-renew ($38.3\%$) or silent ($50.0\%$) churners.
     \item \textbf{Leak-Free Early-Warning Curve:} By retraining on a common set of $23,912$ users at 30, 14, 7, and 0 days before expiry, we show that 14 days before expiry is the best trade-off between accuracy and time to act.
     \item \textbf{Clear Reasons and Retention Actions:} We pair feature group ablation with SHAP values to give each Top-5\% user ($245$ users, $78.4\%$ precision) a plain-English reason and a matching retention action, and show save-rate estimates ($10\%$ to $30\%$) without assuming that every caught user is saved.
 \end{enumerate}
