@@ -11,7 +11,6 @@
   "columns": {
     "p_xgb": "Predicted churn probability (14 days before expiry)",
     "in_top10": "1 if user is in top 10% highest-risk budget (491 users), else 0",
-    "expected_rev_at_risk": "p_xgb * last_list_price (for Revenue-First prioritization)",
     "primary_mechanism": "Actionable mechanism with largest positive SHAP log-odds",
     "reason_1_to_3": "Plain-English translations of top 3 positive actionable drivers",
     "retention_action": "Assigned action hypothesis (to be validated via A/B holdout test)"

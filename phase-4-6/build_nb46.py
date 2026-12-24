@@ -34,7 +34,7 @@ md(
 2. Runs **`shap.TreeExplainer` (`tree_path_dependent`)** on the raw `XGBClassifier` to compute exact per-user SHAP values in **log-odds** units.
 3. Sums SHAP values into the **5 locked mechanisms** (*Renewal friction, Payment history, Disengagement, Price, Context*) and picks each user's **Primary Churn Reason** as the mechanism with the **largest positive log-odds contribution** (pushing risk upward).
 4. Translates each user's **Top 3 actionable feature drivers** (excluding non-actionable `Context` indicators like missing-age flags) into **plain-English business statements** for the Streamlit frontend.
-5. Assigns each Top-10% flagged user a concrete **Retention Action Hypothesis** based on their **Primary SHAP Mechanism + Renewal Type + Segment**, reports a **Save-Rate Sensitivity Table** (`10% / 20% / 30%` assumed save rates, since "caught" ≠ "saved"), and computes **Expected Revenue at Risk** (`p_xgb * last_list_price`).
+5. Assigns each Top-10% flagged user a concrete **Retention Action Hypothesis** based on their **Primary SHAP Mechanism + Renewal Type + Segment**, and reports a **Save-Rate Sensitivity Table** (`10% / 20% / 30%` assumed save rates, since "caught" ≠ "saved").
 6. Exports a self-contained, documented bundle (`user_actions_4_6.parquet`, `action_budget_summary_4_6.csv`, `save_rate_sensitivity_4_6.csv`, `shap_summary_4_6.csv`, `data_dictionary_4_6.json`, `shap_4_6.png`) for the **Streamlit Retention Decision Center** (labeled clearly as an evaluation demo on the `4,913` test users).
 
 **Attach before running (Add Input → Your Work):** Phase 4.1 (`hafsabiibii/phase-4-1`), Phase 4.2 (`hafsabiibii/phase-4-2`), and Phase 4.5 (`frozishbatool/phase-4-5-lead-subgroups`).
@@ -370,8 +370,6 @@ out_df = pd.DataFrame({
     "p_xgb": test_df["p_xgb"],
     "in_top10": test_df["in_top10"],
     "pred_churn": test_df["pred_churn"],
-    "last_list_price": test_df["last_list_price"],
-    "expected_rev_at_risk": test_df["p_xgb"] * test_df["last_list_price"],
     "auto_group": test_df["auto_group"],
     "user_type": test_df["user_type"],
     "silent_group": test_df["silent_group"],
@@ -396,7 +394,7 @@ flagged = out_df[out_df["in_top10"] == 1].sort_values("p_xgb", ascending=False).
 # Clean formatted HTML table of Top 25 highest-risk predicted churners for presentation / inspection
 display_cols = [
     "msno", "p_xgb", "is_churn", "auto_group", "segment",
-    "primary_mechanism", "reason_1", "reason_2", "retention_action", "expected_rev_at_risk"
+    "primary_mechanism", "reason_1", "reason_2", "retention_action"
 ]
 top25_view = flagged[display_cols].head(25).copy()
 top25_view.insert(0, "Rank", range(1, len(top25_view) + 1))
@@ -442,7 +440,6 @@ action_summary = (
         actual_churners_caught=("is_churn", "sum"),
         precision=("is_churn", "mean"),
         avg_risk=("p_xgb", "mean"),
-        expected_rev_at_risk=("expected_rev_at_risk", "sum"),
     )
     .sort_values("targeted_users", ascending=False)
     .reset_index()
@@ -454,12 +451,10 @@ act_show = action_summary.rename(columns={
     "actual_churners_caught": "Churners Caught",
     "precision": "Precision",
     "avg_risk": "Avg Risk",
-    "expected_rev_at_risk": "Expected Rev at Risk (NT$)",
 })
 display(act_show.style.hide(axis="index").format({
     "Precision": "{:.1%}",
     "Avg Risk": "{:.1%}",
-    "Expected Rev at Risk (NT$)": "NT${:,.0f}",
 }).set_table_styles([
     {"selector": "th", "props": [("background-color", "#2a78d6"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
     {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0")]},
@@ -492,7 +487,6 @@ for sr in [0.10, 0.20, 0.30]:
         "churners_caught_in_top10": caught_n,
         "estimated_churners_saved": round(caught_n * sr, 1),
         "pct_of_all_churners_saved": round(caught_n * sr / total_churn * 100, 1),
-        "estimated_rev_saved_ntd": round(float(flagged.loc[flagged["is_churn"] == 1, "last_list_price"].sum() * sr), 0),
     })
 sens_df = pd.DataFrame(sens_rows)
 display(HTML("<h4>Save-Rate Sensitivity Table (Caught ≠ Saved; Requires A/B Holdout Test)</h4>"))
@@ -501,12 +495,10 @@ sens_show = sens_df.rename(columns={
     "churners_caught_in_top10": "Churners Caught",
     "estimated_churners_saved": "Est. Churners Saved",
     "pct_of_all_churners_saved": "% of All Churners Saved",
-    "estimated_rev_saved_ntd": "Est. Revenue Saved (NT$)",
 })
 display(sens_show.style.hide(axis="index").format({
     "Est. Churners Saved": "{:.1f}",
     "% of All Churners Saved": "{:.1f}%",
-    "Est. Revenue Saved (NT$)": "NT${:,.0f}",
 }).set_table_styles([
     {"selector": "th", "props": [("background-color", "#1b9e77"), ("color", "white"), ("padding", "6px 10px"), ("text-align", "left")]},
     {"selector": "td", "props": [("padding", "5px 10px"), ("border-bottom", "1px solid #e0e0e0")]},
@@ -559,7 +551,6 @@ data_dict = {
     "columns": {
         "p_xgb": "Predicted churn probability (14 days before expiry)",
         "in_top10": "1 if user is in top 10% highest-risk budget (491 users), else 0",
-        "expected_rev_at_risk": "p_xgb * last_list_price (for Revenue-First prioritization)",
         "primary_mechanism": "Actionable mechanism with largest positive SHAP log-odds",
         "reason_1_to_3": "Plain-English translations of top 3 positive actionable drivers",
         "retention_action": "Assigned action hypothesis (to be validated via A/B holdout test)",
