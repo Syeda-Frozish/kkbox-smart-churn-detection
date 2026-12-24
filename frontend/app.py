@@ -44,36 +44,26 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # ---------------------------------------------------------
 with tab1:
     st.subheader("Retention Budget Simulator")
-    c_ctrl1, c_ctrl2 = st.columns([1.2, 1.8])
-    with c_ctrl1:
-        priority_mode = st.radio(
-            "Business Priority Mode",
-            ["Catch Most Churners (Risk-First)", "Protect Most Revenue (Risk × Price)"],
-            help="Risk-First maximizes churners caught; Revenue-First prioritizes higher-paying users.",
-        )
-    with c_ctrl2:
-        col_s1, col_s2 = st.columns(2)
-        with col_s1:
-            budget_pct = st.slider("Outreach Budget (% of Expiring Users)", 5, 30, 10, step=5)
-        with col_s2:
-            save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
+    col_s1, col_s2 = st.columns(2)
+    with col_s1:
+        budget_pct = st.slider("Outreach Budget (% of Expiring Users)", 5, 30, 10, step=5)
+    with col_s2:
+        save_rate_pct = st.slider("Assumed Offer Save Rate (%)", 10, 30, 20, step=5)
 
     n_target = max(1, int(len(users) * budget_pct / 100))
-    sort_col = "p_xgb" if "Risk-First" in priority_mode else "expected_rev_at_risk"
-    targeted = users.sort_values(sort_col, ascending=False).head(n_target).copy()
+    targeted = users.sort_values("p_xgb", ascending=False).head(n_target).copy()
 
     total_churners = int(users["is_churn"].sum())
     caught = int(targeted["is_churn"].sum())
     catch_pct = caught / total_churners * 100
     precision_pct = caught / n_target * 100
     est_saved = caught * (save_rate_pct / 100)
-    est_rev_saved = float(targeted.loc[targeted["is_churn"] == 1, "last_list_price"].sum()) * (save_rate_pct / 100)
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Users Contacted", f"{n_target:,} ({budget_pct}%)")
     k2.metric("Churners Caught", f"{caught} / {total_churners}", f"{catch_pct:.1f}% of all churners")
     k3.metric("Precision", f"{precision_pct:.1f}%", f"{n_target - caught} false alarms")
-    k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"NT${est_rev_saved:,.0f} revenue")
+    k4.metric(f"Est. Saved (@ {save_rate_pct}% save rate)", f"{est_saved:.1f} users", f"{est_saved / total_churners * 100:.1f}% of all churners")
 
     st.info(
         "**Note (Caught ≠ Saved):** Flagging a churner does not guarantee saving them. "
@@ -88,7 +78,6 @@ with tab1:
             Churners_Caught=("is_churn", "sum"),
             Precision=("is_churn", "mean"),
             Avg_Risk=("p_xgb", "mean"),
-            Revenue_at_Risk=("expected_rev_at_risk", "sum"),
         )
         .sort_values("Targeted_Users", ascending=False)
         .reset_index()
@@ -100,7 +89,6 @@ with tab1:
         disp_act = act_tbl.copy()
         disp_act["Precision"] = (disp_act["Precision"] * 100).round(1).astype(str) + "%"
         disp_act["Avg_Risk"] = (disp_act["Avg_Risk"] * 100).round(1).astype(str) + "%"
-        disp_act["Revenue_at_Risk"] = disp_act["Revenue_at_Risk"].map(lambda v: f"NT${v:,.0f}")
         st.dataframe(disp_act, use_container_width=True, hide_index=True)
 
 # ---------------------------------------------------------
@@ -143,7 +131,7 @@ with tab2:
         with card_l:
             risk_label = "HIGH RISK" if u["in_top10"] == 1 else "LOWER RISK"
             st.markdown(f"### Customer Decision Card (`{risk_label}`)")
-            st.metric("14-Day Churn Probability", f"{u['p_xgb']*100:.1f}%", f"Expected Rev at Risk: NT${u['expected_rev_at_risk']:.0f}")
+            st.metric("14-Day Churn Probability", f"{u['p_xgb']*100:.1f}%")
             st.write(f"**User ID:** `{u['msno'][:16]}...`")
             st.write(f"**Profile:** {u['auto_group']} • {u['segment']} • {u['user_type']}")
             st.write(f"**Listening:** {u['silent_group']}")
